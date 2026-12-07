@@ -3,6 +3,8 @@
 namespace Tests\Unit;
 
 use App\Services\HealthService;
+use Illuminate\Support\Facades\DB;
+use Mockery;
 use Tests\TestCase;
 
 class HealthServiceTest extends TestCase
@@ -63,5 +65,24 @@ class HealthServiceTest extends TestCase
 
         $this->assertSame('degradado', $estado['estado']);
         $this->assertSame('falla', $estado['componentes']['mongodb']);
+    }
+
+    public function test_marca_ok_cuando_mongodb_responde_al_ping(): void
+    {
+        $base = Mockery::mock();
+        $base->shouldReceive('command')->once()->with(['ping' => 1])->andReturn([]);
+
+        $cliente = Mockery::mock();
+        $cliente->shouldReceive('selectDatabase')->once()->with('admin')->andReturn($base);
+
+        $conexion = Mockery::mock();
+        $conexion->shouldReceive('getMongoClient')->once()->andReturn($cliente);
+
+        DB::shouldReceive('connection')->once()->with('mongodb')->andReturn($conexion);
+
+        $estado = (new HealthService)->estado();
+
+        $this->assertSame('ok', $estado['componentes']['mongodb']);
+        $this->assertSame('operativo', $estado['estado']);
     }
 }
