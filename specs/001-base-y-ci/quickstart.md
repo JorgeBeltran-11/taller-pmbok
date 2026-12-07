@@ -6,16 +6,9 @@
 - Git
 - Cuenta en el servicio de SonarQube que elija el equipo (ver `research.md`)
 
-## Crear el esqueleto de Laravel (una sola vez)
+## Esqueleto de Laravel
 
-La raíz del repo ya tiene archivos, así que `composer create-project` no se puede ejecutar ahí directamente. Se crea en una carpeta temporal y se mueve:
-
-```powershell
-docker run --rm -v ${PWD}:/work -w /work composer:2 composer create-project laravel/laravel _tmp
-# Mueve el contenido de _tmp a la raíz sin sobrescribir CLAUDE.md, plan.md, prompt.md ni .specify
-# Luego elimina _tmp
-docker run --rm -v ${PWD}:/work -w /work composer:2 composer require mongodb/laravel-mongodb
-```
+El esqueleto ya está en la raíz del repositorio (se tomó del repositorio oficial `laravel/laravel` y se añadieron `mongodb/laravel-mongodb` y Larastan en `composer.json`). No hay que crearlo de nuevo.
 
 ## Arrancar el sistema
 
@@ -39,7 +32,7 @@ SonarQube queda en `http://localhost:9000`.
 ```powershell
 docker compose exec app ./vendor/bin/pint --test
 docker compose exec app ./vendor/bin/phpstan analyse
-docker compose exec app ./vendor/bin/pest --coverage
+docker compose exec app ./vendor/bin/phpunit --coverage-text
 ```
 
 ## Configurar el pipeline en GitHub (una sola vez)

@@ -69,8 +69,8 @@ description: "Lista de tareas de la spec 001: base técnica y pipeline de calida
 - [x] T018 [US2] Crear `.github/workflows/ci.yml` con el disparador `pull_request` y el trabajo de análisis estático (Pint y Larastan)
 - [x] T019 [US2] Añadir al workflow el trabajo de tests con cobertura (MongoDB como servicio, informe `coverage.xml`)
 - [x] T020 [US2] Añadir al workflow el trabajo de SonarQube con espera del Quality Gate
-- [ ] T021 [US2] Configurar en GitHub los secretos `SONAR_TOKEN` y `SONAR_HOST_URL` (paso manual, ver `quickstart.md`)
-- [ ] T022 [US2] Proteger `main` y marcar como obligatoria la verificación del Quality Gate (paso manual)
+- [x] T021 [US2] Configurar en GitHub los secretos `SONAR_TOKEN` y `SONAR_HOST_URL` (paso manual, ver `quickstart.md`)
+- [x] T022 [US2] Proteger `main` y marcar como obligatoria la verificación del Quality Gate (paso manual)
 
 **Punto de control**: un PR con el umbral incumplido queda marcado como no integrable.
 
@@ -92,8 +92,8 @@ description: "Lista de tareas de la spec 001: base técnica y pipeline de calida
 ## Fase final: Cierre
 
 - [x] T026 [P] Actualizar `CLAUDE.md` con el estado real del proyecto (ya hay código, comandos de build y tests)
-- [ ] T027 Ejecutar la validación completa de `quickstart.md` con un PR de prueba (falla, corrige, pasa)
-- [ ] T028 Comprobar que la cobertura de `HealthService` supera el 80 % (constitución IV)
+- [x] T027 Ejecutar la validación completa de `quickstart.md` con un PR de prueba (falla, corrige, pasa)
+- [x] T028 Comprobar que la cobertura de `HealthService` supera el 80 % (constitución IV)
 
 ---
 

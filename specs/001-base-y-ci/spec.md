@@ -2,8 +2,16 @@
 
 **Rama**: `001-base-y-ci`
 **Creada**: 2026-12-07
-**Estado**: Borrador
+**Estado**: Implementada (fusionada en `main` mediante el PR #1)
 **Entrada**: Como equipo de desarrollo necesitamos una base del sistema y un flujo de integración continua para que cada Pull Request reciba de forma automática retroalimentación de calidad antes de integrarse.
+
+## Clarificaciones
+
+### Sesión 2026-12-07
+
+- P: ¿El repositorio es público o privado? → R: Público. El análisis de calidad corre en SonarQube Cloud, que es gratuito para repositorios públicos.
+- P: ¿El Quality Gate debe bloquear el merge de verdad? → R: Sí. Se protege `main` con un ruleset que exige las verificaciones `estatico`, `tests` y `quality-gate`.
+- P: ¿Con qué se levanta el entorno local? → R: Con Docker Desktop y Docker Compose, con un solo comando.
 
 ## Escenarios de usuario y pruebas *(obligatorio)*
 

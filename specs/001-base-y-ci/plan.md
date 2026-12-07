@@ -13,7 +13,7 @@ Entregar un esqueleto ejecutable de la aplicación (Laravel + MongoDB) con una p
 **Lenguaje/Versión**: PHP 8.3 o superior (el mínimo que exija la última versión estable de Laravel)
 **Dependencias principales**: Laravel (última versión estable), `mongodb/laravel-mongodb`, Tailwind CSS (vía Vite)
 **Almacenamiento**: MongoDB. Esta spec no define colecciones de negocio; solo comprueba la conexión
-**Pruebas**: Pest (tests escritos antes de la implementación, según la constitución)
+**Pruebas**: PHPUnit, que ya viene con Laravel (tests escritos antes de la implementación, según la constitución; la constitución permite Pest o PHPUnit)
 **Análisis estático**: Laravel Pint (estilo) y Larastan (tipos)
 **Plataforma objetivo**: contenedores Linux con Docker Compose; desarrollo en Windows, macOS o Linux
 **Tipo de proyecto**: aplicación web monolítica MVC
@@ -38,6 +38,8 @@ Entregar un esqueleto ejecutable de la aplicación (Laravel + MongoDB) con una p
 
 Sin violaciones; no se requiere tabla de complejidad.
 
+**Re-verificación tras el diseño (2026-12-07)**: se mantiene el cumplimiento. El diseño no añadió capas ni dependencias fuera de las justificadas en este plan.
+
 ## Decisiones clave
 
 1. **Laravel en la raíz del repositorio**, no en una subcarpeta, para simplificar Docker, CI y SonarQube. Como la raíz ya contiene documentos, el esqueleto se crea en una carpeta temporal y se mueve (ver `quickstart.md`).
@@ -45,7 +47,7 @@ Sin violaciones; no se requiere tabla de complejidad.
 3. **Un solo comando de arranque**: `docker compose up --build`. Levanta la aplicación y MongoDB. SonarQube local va en un perfil aparte (`--profile quality`) para no ralentizar el arranque diario.
 4. **Pipeline en un solo workflow** (`.github/workflows/ci.yml`) con trabajos encadenados: estático → tests con cobertura → SonarQube con Quality Gate → comentario. El comentario se publica siempre, incluso si un paso falla.
 5. **Comentario único y actualizable**: se identifica con un marcador oculto (`<!-- ci-resumen -->`) y se edita en cada ejecución (RF-008).
-6. **SonarQube alcanzable desde GitHub**: los runners de GitHub no ven un SonarQube que corre en el portátil de alguien. Ver `research.md`. El workflow lee la URL y el token de secretos del repositorio, por lo que funciona con SonarQube Cloud o con un servidor propio.
+6. **SonarQube alcanzable desde GitHub**: los runners de GitHub no ven un SonarQube que corre en el portátil de alguien. Ver `research.md`. Decisión final: SonarQube Cloud, porque el repositorio es público. El workflow lee el token de los secretos del repositorio y la URL de una variable opcional, por lo que también funcionaría con un servidor propio.
 7. **Bloqueo de merge**: se logra marcando el trabajo del Quality Gate como verificación obligatoria en la protección de rama de `main`. Es un ajuste manual en GitHub (ver `quickstart.md`).
 
 ## Estructura del proyecto

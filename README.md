@@ -54,6 +54,29 @@ Cada Pull Request hacia `main` ejecuta, en este orden:
 3. (Solo si usas un SonarQube propio) en **Variables** crea `SONAR_HOST_URL`. Por defecto se usa `https://sonarcloud.io`.
 4. Settings → Rules → Rulesets → New branch ruleset sobre `main`: exige Pull Request y marca como verificaciones obligatorias `estatico`, `tests` y `quality-gate`. Así un PR con el Quality Gate en rojo no se puede integrar.
 
+## Desarrollo con Spec Kit (Spec-Driven Development)
+
+El proyecto se construye con [GitHub Spec Kit](https://github.com/github/spec-kit): primero se escribe la especificación y, a partir de ella, el plan, las tareas y el código.
+
+| Elemento | Dónde está |
+|---|---|
+| Constitución del proyecto | `.specify/memory/constitution.md` |
+| Plantillas y scripts de Spec Kit | `.specify/` |
+| Comandos de Spec Kit para Claude Code | `.claude/skills/speckit-*` (se invocan como `/speckit-specify`, `/speckit-plan`, etc.) |
+| Especificaciones | `specs/NNN-nombre/` |
+| Roadmap de specs | `plan.md` |
+
+Ciclo de cada spec: `specify` → `clarify` → `plan` → `tasks` → `analyze` → `implement`. Cada spec vive en su propia rama `NNN-nombre` y termina en un Pull Request que debe pasar el pipeline. La plantilla de PR incluye el checklist del ciclo.
+
+| Spec | Responsable | Estado |
+|---|---|---|
+| 001 Base técnica y pipeline de calidad | Jorge | Integrada en `main` ([documentos](specs/001-base-y-ci/)) |
+| 002 Usuarios, roles y auditoría | Julio | En curso |
+| 003 Portafolio de proyectos y fases | David | En curso |
+| 011 Observabilidad (Prometheus y Grafana) | Leonardo | En curso |
+
+Documentos de la spec 001: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `contracts/`, `tasks.md`, `checklists/requirements.md` y `analysis.md`.
+
 ## Estructura
 
 ```text
