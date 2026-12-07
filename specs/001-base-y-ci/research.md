@@ -8,7 +8,7 @@
   2. **SonarQube Community propio** en un servidor con IP pública o con un túnel. Cumple "SonarQube" al pie de la letra, pero hay que mantener el servidor encendido.
   3. **SonarQube efímero** como contenedor de servicio dentro del propio workflow. No necesita cuenta, pero el enlace al detalle deja de existir al terminar la ejecución.
 - **Decisión para el plazo**: opción 1 si el repositorio es público; si es privado, evaluar opción 2. El workflow usa los secretos `SONAR_TOKEN` y `SONAR_HOST_URL`, así que cambiar de opción no obliga a reescribirlo.
-- **Pendiente de confirmar por el equipo**: si el repo `taller-pmbok` es público o privado.
+- **Resuelto (2026-12-07)**: el repositorio `taller-pmbok` es público, así que se usa SonarQube Cloud (opción 1). Proyecto: `JorgeBeltran-11_taller-pmbok`, organización `jorgebeltran-11`.
 
 ## Decisión 2: protección de rama
 
@@ -17,7 +17,7 @@
 
 ## Decisión 3: cobertura
 
-- Pest genera el informe en formato Clover (`coverage.xml`), que SonarQube sabe leer.
+- PHPUnit genera el informe en formato Clover (`coverage.xml`), que SonarQube sabe leer.
 - La cobertura necesita un motor (Xdebug o PCOV). En CI se usa PCOV por velocidad.
 - El umbral de la constitución (80 %) se aplica al código nuevo en el Quality Gate.
 
