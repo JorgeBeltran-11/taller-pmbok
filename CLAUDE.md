@@ -4,7 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Estado del proyecto
 
-Proyecto académico (UTPL) de gestión de proyectos. Por ahora no hay código fuente, ni sistema de build, ni tests: el directorio solo contiene la configuración de skills de Claude Code. Actualiza este archivo cuando se añada código o entregables.
+Proyecto académico (UTPL) de gestión de proyectos. Aplicación Laravel con MongoDB, desarrollada por especificaciones con Spec Kit (`specs/NNN-nombre/`). Actualiza este archivo cuando se añada código o entregables.
+
+### Comandos
+
+```bash
+docker compose up --build                                  # app en http://localhost:8000/estado
+docker compose exec app vendor/bin/phpunit                 # tests
+docker compose exec app vendor/bin/pint --test             # estilo
+docker compose exec app vendor/bin/phpstan analyse         # análisis estático
+```
+
+### Arquitectura
+
+MVC simple: Controllers delgados, Services para la lógica de negocio, Policies para la autorización y Form Requests para la validación. El pipeline de PR (`.github/workflows/ci.yml`) ejecuta Pint, Larastan, tests con cobertura y el Quality Gate de SonarQube, y comenta el resultado en el PR.
 
 ## Marco de referencia: PMBOK 7.ª edición
 

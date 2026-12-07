@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  estatico:
+    name: estatico
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mongodb
+          tools: composer:v2
+      - name: Instalar dependencias
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Estilo de código (Pint)
+        run: vendor/bin/pint --test
+      - name: Análisis estático (Larastan)
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    outputs:
+      total: ${{ steps.resumen.outputs.total }}
+      fallidos: ${{ steps.resumen.outputs.fallidos }}
+      cobertura: ${{ steps.resumen.outputs.cobertura }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mongodb
+          coverage: pcov
+          tools: composer:v2
+      - name: Instalar dependencias
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Preparar entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Tests con cobertura
+        run: vendor/bin/phpunit --coverage-clover coverage.xml --log-junit junit.xml
+      - name: Resumen de tests y cobertura
+        id: resumen
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, xml.etree.ElementTree as ET
+          total = fallidos = 0
+          if os.path.exists('junit.xml'):
+              raiz = ET.parse('junit.xml').getroot()
+              suite = raiz if raiz.tag == 'testsuite' else raiz.find('testsuite')
+              total = int(suite.get('tests', 0))
+              fallidos = int(suite.get('failures', 0)) + int(suite.get('errors', 0))
+          cobertura = 'N/D'
+          if os.path.exists('coverage.xml'):
+              m = ET.parse('coverage.xml').getroot().find('./project/metrics')
+              if m is not None and int(m.get('statements', 0)) > 0:
+                  cobertura = '%.1f' % (100 * int(m.get('coveredstatements')) / int(m.get('statements')))
+          print(f'total={total}')
+          print(f'fallidos={fallidos}')
+          print(f'cobertura={cobertura}')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-tests
+          path: |
+            coverage.xml
+            junit.xml
+
+  quality-gate:
+    name: quality-gate
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: resultados-tests
+      - name: Análisis de SonarQube con espera del Quality Gate
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+        with:
+          args: -Dsonar.qualitygate.wait=true
+
+  comentario:
+    name: comentario
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    needs: [estatico, tests, quality-gate]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publicar o actualizar el comentario del PR
+        uses: actions/github-script@v7
+        env:
+          RES_ESTATICO: ${{ needs.estatico.result }}
+          RES_TESTS: ${{ needs.tests.result }}
+          RES_GATE: ${{ needs.quality-gate.result }}
+          TOTAL: ${{ needs.tests.outputs.total }}
+          FALLIDOS: ${{ needs.tests.outputs.fallidos }}
+          COBERTURA: ${{ needs.tests.outputs.cobertura }}
+          SONAR_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+          SONAR_KEY: JorgeBeltran-11_taller-pmbok
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const e = process.env;
+            const icono = (r) => ({ success: '✅', failure: '❌', cancelled: '⚪', skipped: '⚪' }[r] || '⚪');
+            const texto = (r) => ({ success: 'Aprobado', failure: 'Falló', cancelled: 'Cancelado', skipped: 'No se ejecutó' }[r] || r);
+            const detalle = `${e.SONAR_URL}/dashboard?id=${e.SONAR_KEY}&pullRequest=${context.issue.number}`;
+            const marcador = '<!-- ci-resumen -->';
+            const fallos = [
+              e.RES_ESTATICO !== 'success' ? 'análisis estático' : null,
+              e.RES_TESTS !== 'success' ? 'tests' : null,
+              e.RES_GATE !== 'success' ? 'Quality Gate' : null,
+            ].filter(Boolean);
+            const veredicto = fallos.length === 0
+              ? '**Resultado: el PR cumple todos los requisitos de calidad.**'
+              : `**Resultado: el PR no puede integrarse. Falló: ${fallos.join(', ')}.**`;
+            const cuerpo = [
+              marcador,
+              '## Resumen de calidad del PR',
+              '',
+              '| Verificación | Estado | Detalle |',
+              '|---|---|---|',
+              `| Análisis estático (Pint y Larastan) | ${icono(e.RES_ESTATICO)} ${texto(e.RES_ESTATICO)} | |`,
+              `| Tests | ${icono(e.RES_TESTS)} ${texto(e.RES_TESTS)} | ${e.TOTAL || 0} ejecutados, ${e.FALLIDOS || 0} con fallos |`,
+              `| Cobertura | ${e.COBERTURA && e.COBERTURA !== 'N/D' ? e.COBERTURA + ' %' : 'N/D'} | Mínimo exigido: 80 % en lógica nueva |`,
+              `| Quality Gate (SonarQube) | ${icono(e.RES_GATE)} ${texto(e.RES_GATE)} | [Ver detalle](${detalle}) |`,
+              '',
+              veredicto,
+              '',
+              `[Ver la ejecución completa](${e.RUN_URL})`,
+            ].join('\n');
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comentarios = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const previo = comentarios.find((c) => c.body && c.body.includes(marcador));
+            if (previo) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: previo.id, body: cuerpo });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body: cuerpo });
+            }
