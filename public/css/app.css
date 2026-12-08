@@ -45,3 +45,4 @@ input,select,textarea{width:100%;padding:.5rem .6rem;border:1px solid #94a3b8;bo
 .demo{font-size:.85rem;color:var(--suave);margin-top:1rem}
 .vacio{color:var(--suave);padding:1rem;text-align:center}
 footer.pie{text-align:center;color:var(--suave);font-size:.85rem;padding:1.5rem}
+@media print{header.barra,footer.pie,.sin-imprimir,.salto{display:none!important}body{background:#fff}.tarjeta,.kpi{break-inside:avoid;border-color:#999}main{margin:0;max-width:none}}

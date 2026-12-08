@@ -65,6 +65,7 @@ class ProyectoService
             'dominios' => [],
             'indicadores' => [],
             'entregables' => $this->entregablesPorDefecto(),
+            'riesgos' => [],
         ]);
 
         $this->auditoria->registrar($actor, 'crear', 'proyecto', $proyecto->id, "Proyecto {$proyecto->codigo} creado");
@@ -170,6 +171,7 @@ class ProyectoService
      */
     public function evaluarDominios(User $actor, Proyecto $proyecto, array $evaluacion): Proyecto
     {
+        $proyecto->exigirEditable();
         $dominios = [];
         foreach (DominioDesempeno::cases() as $dominio) {
             $dato = $evaluacion[$dominio->value] ?? [];
@@ -217,6 +219,7 @@ class ProyectoService
 
     public function agregarEntregable(User $actor, Proyecto $proyecto, string $fase, string $nombre): void
     {
+        $proyecto->exigirEditable();
         $entregables = array_values($proyecto->entregables ?? []);
         $entregables[] = ['id' => (string) Str::uuid(), 'fase' => $fase, 'nombre' => $nombre, 'completado' => false];
 
@@ -228,6 +231,7 @@ class ProyectoService
 
     public function alternarEntregable(User $actor, Proyecto $proyecto, string $entregableId): void
     {
+        $proyecto->exigirEditable();
         $entregables = array_values($proyecto->entregables ?? []);
         $detalle = null;
 

@@ -71,7 +71,7 @@ class SolicitudFaseService
         return $solicitud;
     }
 
-    public function aprobar(User $actor, SolicitudFase $solicitud): SolicitudFase
+    public function aprobar(User $actor, SolicitudFase $solicitud, string $comentario = ''): SolicitudFase
     {
         $this->exigirPendiente($solicitud);
 
@@ -83,9 +83,12 @@ class SolicitudFaseService
         $this->proyectos->avanzarFase($actor, $proyecto);
 
         $solicitud->estado = EstadoSolicitud::Aprobada;
+        $solicitud->comentario = $comentario;
+        $solicitud->resuelto_por = $actor->name;
+        $solicitud->resuelto_en = now()->toIso8601String();
         $solicitud->save();
 
-        $this->auditoria->registrar($actor, 'actualizar', 'solicitud', $solicitud->id, "Solicitud aprobada en {$solicitud->proyecto_codigo}");
+        $this->auditoria->registrar($actor, 'actualizar', 'solicitud', $solicitud->id, "Solicitud aprobada en {$solicitud->proyecto_codigo} por {$actor->name}");
 
         return $solicitud;
     }
@@ -96,6 +99,8 @@ class SolicitudFaseService
 
         $solicitud->estado = EstadoSolicitud::Rechazada;
         $solicitud->comentario = $comentario;
+        $solicitud->resuelto_por = $actor->name;
+        $solicitud->resuelto_en = now()->toIso8601String();
         $solicitud->save();
 
         $this->auditoria->registrar($actor, 'actualizar', 'solicitud', $solicitud->id, "Solicitud rechazada en {$solicitud->proyecto_codigo}");

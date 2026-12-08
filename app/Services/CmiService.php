@@ -87,6 +87,7 @@ class CmiService
      */
     public function agregar(User $actor, Proyecto $proyecto, array $datos): void
     {
+        $proyecto->exigirEditable();
         $indicadores = array_values($proyecto->indicadores ?? []);
         $indicadores[] = [
             'id' => (string) Str::uuid(),
@@ -105,6 +106,7 @@ class CmiService
 
     public function actualizarValor(User $actor, Proyecto $proyecto, string $indicadorId, float $actual): void
     {
+        $proyecto->exigirEditable();
         $indicadores = array_values($proyecto->indicadores ?? []);
         $encontrado = false;
         $nombre = '';
@@ -129,6 +131,7 @@ class CmiService
 
     public function eliminar(User $actor, Proyecto $proyecto, string $indicadorId): void
     {
+        $proyecto->exigirEditable();
         $indicadores = array_values($proyecto->indicadores ?? []);
         $restantes = array_values(array_filter($indicadores, fn (array $i): bool => $i['id'] !== $indicadorId));
 

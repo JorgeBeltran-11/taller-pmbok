@@ -24,11 +24,12 @@ class SolicitudController extends Controller
 
     public function aprobar(Request $request, string $id): RedirectResponse
     {
+        $datos = $request->validate(['comentario' => ['nullable', 'string', 'max:300']]);
         /** @var User $actor */
         $actor = $request->user();
 
         try {
-            $this->solicitudes->aprobar($actor, SolicitudFase::findOrFail($id));
+            $this->solicitudes->aprobar($actor, SolicitudFase::findOrFail($id), (string) ($datos['comentario'] ?? ''));
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());
         }

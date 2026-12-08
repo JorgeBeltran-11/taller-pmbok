@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\ProyectoArchivadoException;
 use App\Http\Middleware\MedirPeticiones;
 use App\Http\Middleware\RequiereRol;
 use Illuminate\Foundation\Application;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo('/panel');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(fn (ProyectoArchivadoException $e) => back()->with('error', $e->getMessage()));
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api', 'api/*') || $request->expectsJson(),
         );

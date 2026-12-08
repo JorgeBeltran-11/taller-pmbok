@@ -37,5 +37,6 @@
     @yield('contenido')
 </main>
 <footer class="pie">Gestor de proyectos de software · PMBOK 7 · <a href="{{ route('estado') }}">Estado del sistema</a></footer>
+@stack('scripts')
 </body>
 </html>

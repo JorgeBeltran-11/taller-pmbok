@@ -14,6 +14,10 @@
     @endif
 </div>
 
+@if($proyecto->estaArchivado())
+<p class="aviso aviso--error" role="status"><strong>Proyecto archivado.</strong> Está cerrado y solo se puede consultar; el Superadmin puede reabrirlo cambiando su estado.</p>
+@endif
+
 <section class="tarjeta" aria-labelledby="t-fases">
     <h2 id="t-fases">Fase del ciclo de vida</h2>
     <ol class="fases">
@@ -85,6 +89,46 @@
             <div><label for="ent-nombre">Nombre</label><input id="ent-nombre" name="nombre" value="{{ old('nombre') }}" required>@error('nombre')<p class="error">{{ $message }}</p>@enderror</div>
         </div>
         <p><button class="btn" type="submit">Agregar entregable</button></p>
+    </form>
+</section>
+
+<section class="tarjeta" aria-labelledby="t-rie">
+    <h2 id="t-rie">Registro de riesgos</h2>
+    <p class="sub">Puntaje = probabilidad × impacto (1 a 5). Alto desde 15, medio desde 8.</p>
+    <div class="tabla"><table>
+        <thead><tr><th scope="col">Riesgo</th><th scope="col">Prob.</th><th scope="col">Imp.</th><th scope="col">Nivel</th><th scope="col">Respuesta</th><th scope="col">Responsable</th><th scope="col">Estado</th><th scope="col"><span class="salto">Acciones</span></th></tr></thead>
+        <tbody>
+        @forelse($riesgos as $r)
+            <tr>
+                <td>{{ $r['descripcion'] }}</td>
+                <td>{{ $r['probabilidad'] }}</td>
+                <td>{{ $r['impacto'] }}</td>
+                <td><span class="insignia insignia--{{ $r['nivel'] === 'alto' ? 'rojo' : ($r['nivel'] === 'medio' ? 'ambar' : 'verde') }}">{{ ucfirst($r['nivel']) }} ({{ $r['puntaje'] }})</span></td>
+                <td>{{ $r['respuesta'] ?: '—' }}</td>
+                <td>{{ $r['responsable'] ?: '—' }}</td>
+                <td>{{ $r['estado'] === 'abierto' ? 'Abierto' : 'Cerrado' }}</td>
+                <td class="acciones">
+                    <form method="POST" action="{{ route('riesgos.alternar', [$proyecto->id, $r['id']]) }}">@csrf<button class="btn btn--sec btn--chico" type="submit">{{ $r['estado'] === 'abierto' ? 'Cerrar' : 'Reabrir' }}</button></form>
+                    <form method="POST" action="{{ route('riesgos.eliminar', [$proyecto->id, $r['id']]) }}" onsubmit="return confirm('¿Eliminar este riesgo?')">@csrf @method('DELETE')<button class="btn btn--peligro btn--chico" type="submit">Quitar</button></form>
+                </td>
+            </tr>
+        @empty
+            <tr><td colspan="8" class="vacio">Aún no hay riesgos registrados. Agrega el primero abajo.</td></tr>
+        @endforelse
+        </tbody>
+    </table></div>
+
+    <h3 style="margin-top:1.25rem">Registrar riesgo</h3>
+    <form method="POST" action="{{ route('riesgos.guardar', $proyecto->id) }}" novalidate>
+        @csrf
+        <div class="cols">
+            <div><label for="rie-desc">Descripción</label><input id="rie-desc" name="descripcion" value="{{ old('descripcion') }}" required>@error('descripcion')<p class="error">{{ $message }}</p>@enderror</div>
+            <div><label for="rie-prob">Probabilidad (1-5)</label><input id="rie-prob" name="probabilidad" type="number" min="1" max="5" value="{{ old('probabilidad') }}" required>@error('probabilidad')<p class="error">{{ $message }}</p>@enderror</div>
+            <div><label for="rie-imp">Impacto (1-5)</label><input id="rie-imp" name="impacto" type="number" min="1" max="5" value="{{ old('impacto') }}" required>@error('impacto')<p class="error">{{ $message }}</p>@enderror</div>
+            <div><label for="rie-resp">Respuesta planificada</label><input id="rie-resp" name="respuesta" value="{{ old('respuesta') }}"></div>
+            <div><label for="rie-resp2">Responsable</label><input id="rie-resp2" name="responsable" value="{{ old('responsable') }}"></div>
+        </div>
+        <p><button class="btn" type="submit">Registrar riesgo</button></p>
     </form>
 </section>
 

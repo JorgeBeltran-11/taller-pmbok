@@ -112,4 +112,24 @@ class SolicitudFaseTest extends MongoTestCase
         $this->actingAs($super)->get('/panel')->assertOk()->assertSee('Solicitudes pendientes');
         $this->actingAs($gerente)->get('/panel')->assertOk()->assertDontSee('Solicitudes pendientes');
     }
+
+    public function test_la_aprobacion_registra_responsable_fecha_y_comentario(): void
+    {
+        $super = $this->usuario(Rol::Superadmin, ['name' => 'Jorge Beltran']);
+        $gerente = $this->usuario();
+        $proyecto = $this->proyecto($gerente);
+        $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/solicitar");
+        $solicitud = SolicitudFase::query()->firstOrFail();
+
+        $this->actingAs($super)->post("/solicitudes/{$solicitud->id}/aprobar", ['comentario' => 'Acta firmada por el sponsor'])
+            ->assertSessionHas('exito');
+
+        $solicitud = $solicitud->fresh();
+        $this->assertSame('Jorge Beltran', $solicitud->resuelto_por);
+        $this->assertNotEmpty($solicitud->resuelto_en);
+        $this->assertSame('Acta firmada por el sponsor', $solicitud->comentario);
+        $this->actingAs($super)->get('/solicitudes')
+            ->assertSee('por Jorge Beltran')
+            ->assertSee('Acta firmada por el sponsor');
+    }
 }

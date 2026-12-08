@@ -8,6 +8,7 @@ use App\Http\Controllers\IndicadorController;
 use App\Http\Controllers\MetricasController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\ProyectoController;
+use App\Http\Controllers\RiesgoController;
 use App\Http\Controllers\SolicitudController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/salir', [AuthController::class, 'salir'])->name('salir');
     Route::get('/panel', PanelController::class)->name('panel');
     Route::get('/cmi', CmiController::class)->name('cmi');
+    Route::get('/cmi/exportar', [CmiController::class, 'exportar'])->name('cmi.exportar');
 
     Route::middleware('rol:superadmin')->group(function () {
         Route::get('/proyectos/nuevo', [ProyectoController::class, 'crear'])->name('proyectos.crear');
@@ -56,6 +58,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/proyectos/{id}/entregables', [ProyectoController::class, 'agregarEntregable'])->name('entregables.guardar');
     Route::post('/proyectos/{id}/entregables/{entregable}/alternar', [ProyectoController::class, 'alternarEntregable'])->name('entregables.alternar');
     Route::put('/proyectos/{id}/dominios', [ProyectoController::class, 'evaluarDominios'])->name('proyectos.dominios');
+
+    Route::post('/proyectos/{id}/riesgos', [RiesgoController::class, 'guardar'])->name('riesgos.guardar');
+    Route::post('/proyectos/{id}/riesgos/{riesgo}/alternar', [RiesgoController::class, 'alternar'])->name('riesgos.alternar');
+    Route::delete('/proyectos/{id}/riesgos/{riesgo}', [RiesgoController::class, 'eliminar'])->name('riesgos.eliminar');
 
     Route::post('/proyectos/{id}/indicadores', [IndicadorController::class, 'guardar'])->name('indicadores.guardar');
     Route::put('/proyectos/{id}/indicadores/{indicador}', [IndicadorController::class, 'actualizar'])->name('indicadores.actualizar');
