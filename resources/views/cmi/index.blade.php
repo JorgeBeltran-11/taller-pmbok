@@ -1,0 +1,40 @@
+@extends('layouts.app')
+@section('titulo', 'Cuadro de mando')
+@section('contenido')
+<h1>Cuadro de mando integral</h1>
+<p class="sub">Cumplimiento de los indicadores desde las cuatro perspectivas del CMI.</p>
+<div class="rejilla">
+    @foreach($resumen as $fila)
+    <div class="kpi">
+        <b>{{ $fila['promedio'] }} %</b>
+        <span><strong>{{ $fila['perspectiva']->etiqueta() }}</strong><br>{{ $fila['perspectiva']->pregunta() }}</span>
+        <div class="barra-prog barra-prog--{{ $fila['semaforo'] }}" role="img" aria-label="Cumplimiento {{ $fila['promedio'] }} por ciento"><i style="width:{{ $fila['promedio'] }}%"></i></div>
+    </div>
+    @endforeach
+</div>
+@forelse($detalle as $fila)
+<section class="tarjeta">
+    <h2><a href="{{ route('proyectos.mostrar', $fila['proyecto']->id) }}">{{ $fila['proyecto']->codigo }} · {{ $fila['proyecto']->nombre }}</a></h2>
+    @if(count($fila['indicadores']) === 0)
+        <p class="vacio">Sin indicadores definidos.</p>
+    @else
+    <div class="tabla"><table>
+        <thead><tr><th scope="col">Perspectiva</th><th scope="col">Indicador</th><th scope="col">Meta</th><th scope="col">Actual</th><th scope="col">Cumplimiento</th></tr></thead>
+        <tbody>
+        @foreach($fila['indicadores'] as $i)
+            <tr>
+                <td>{{ \App\Enums\Perspectiva::from($i['perspectiva'])->etiqueta() }}</td>
+                <td>{{ $i['nombre'] }}</td>
+                <td>{{ $i['meta'] }} {{ $i['unidad'] }}</td>
+                <td>{{ $i['actual'] }} {{ $i['unidad'] }}</td>
+                <td><span class="insignia insignia--{{ $i['semaforo'] }}">{{ $i['cumplimiento'] }} %</span></td>
+            </tr>
+        @endforeach
+        </tbody>
+    </table></div>
+    @endif
+</section>
+@empty
+<p class="vacio">No hay proyectos con indicadores todavía.</p>
+@endforelse
+@endsection

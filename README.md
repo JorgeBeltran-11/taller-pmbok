@@ -94,3 +94,14 @@ specs/                                      Especificaciones de Spec Kit
 - `plan.md`: roadmap de especificaciones.
 - `prompt.md`: enunciado completo de la aplicación.
 - `.specify/memory/constitution.md`: principios del proyecto.
+
+## Sitio funcional (spec 002)
+
+Tras `docker compose up` el sitio queda en http://localhost:8000 con datos de demostración:
+
+| Usuario | Correo | Rol |
+|---|---|---|
+| PMO | `superadmin@pmbok.test` | Superadmin: portafolio completo, usuarios, auditoría |
+| Gerente | `gerente@pmbok.test` | Administrador: solo sus proyectos |
+
+Contraseña de ambos: `Pmbok2026!`. Funciones: proyectos, fases PMBOK, dominios de desempeño, cuadro de mando integral, usuarios y auditoría. Pruebas: `docker compose exec app php artisan test`.
