@@ -56,8 +56,8 @@
         <div class="kpi"><b>${{ number_format($evm['pv'], 0, ',', '.') }}</b><span>Valor planificado (PV) · avance plan {{ $proyecto->avance_planificado }} %</span></div>
         <div class="kpi"><b>${{ number_format($evm['ev'], 0, ',', '.') }}</b><span>Valor ganado (EV) · avance real {{ $proyecto->avance_real }} %</span></div>
         <div class="kpi"><b>${{ number_format($evm['ac'], 0, ',', '.') }}</b><span>Costo real (AC)</span></div>
-        <div class="kpi"><b><span class="insignia insignia--{{ $evm['semaforo_costo'] }}">{{ $evm['cpi'] ?? '—' }}</span></b><span>Índice de costo (CPI = EV/AC)</span></div>
-        <div class="kpi"><b><span class="insignia insignia--{{ $evm['semaforo_plazo'] }}">{{ $evm['spi'] ?? '—' }}</span></b><span>Índice de plazo (SPI = EV/PV)</span></div>
+        <div class="kpi"><b><span class="insignia insignia--{{ $evm['semaforo_costo'] }}">{{ $evm['cpi'] ?? '—' }}<span class="sr-only"> (semáforo {{ $evm['semaforo_costo'] }})</span></span></b><span>Índice de costo (CPI = EV/AC)</span></div>
+        <div class="kpi"><b><span class="insignia insignia--{{ $evm['semaforo_plazo'] }}">{{ $evm['spi'] ?? '—' }}<span class="sr-only"> (semáforo {{ $evm['semaforo_plazo'] }})</span></span></b><span>Índice de plazo (SPI = EV/PV)</span></div>
         <div class="kpi"><b>{{ $evm['eac'] !== null ? '$'.number_format($evm['eac'], 0, ',', '.') : '—' }}</b><span>Costo estimado al terminar (EAC)</span></div>
     </div>
 </section>
@@ -171,7 +171,7 @@
                         <button class="btn btn--sec btn--chico" type="submit">Actualizar</button>
                     </form>
                 </td>
-                <td><span class="insignia insignia--{{ $i['semaforo'] }}">{{ $i['cumplimiento'] }} %</span></td>
+                <td><span class="insignia insignia--{{ $i['semaforo'] }}">{{ $i['cumplimiento'] }} %<span class="sr-only"> (semáforo {{ $i['semaforo'] }})</span></span></td>
                 <td><form method="POST" action="{{ route('indicadores.eliminar', [$proyecto->id, $i['id']]) }}">@csrf @method('DELETE')<button class="btn btn--peligro btn--chico" type="submit">Quitar</button></form></td>
             </tr>
         @empty

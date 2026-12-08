@@ -1,9 +1,98 @@
-@import 'tailwindcss';
-
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@import "tailwindcss";
+@source "../views";
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+  --color-azul: #1e3a8a;
+  --color-azul2: #2563eb;
+  --color-fondo: #f1f5f9;
+  --color-texto: #0f172a;
+  --color-suave: #475569;
+  --color-borde: #cbd5e1;
+  --color-ok: #166534;
+  --color-okbg: #dcfce7;
+  --color-err: #991b1b;
+  --color-errbg: #fee2e2;
+  --color-amb: #92400e;
+  --color-ambbg: #fef3c7;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  body { @apply m-0 bg-fondo font-sans text-texto leading-normal; }
+  a { @apply text-azul2; }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, main:focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+  main:focus { outline: none; }
+  h1 { @apply mb-1 text-[1.6rem]; }
+  h2 { @apply mb-3 text-xl; }
+  h3 { @apply mb-2 text-base; }
+  table { @apply w-full border-collapse bg-white; }
+  th, td { @apply border-b border-borde px-[.7rem] py-[.6rem] text-left align-top; }
+  th { @apply bg-slate-200 text-[.85rem]; }
+  label { @apply mb-1 mt-3 block font-semibold; }
+  input, select, textarea { @apply w-full rounded-md border border-slate-500 bg-white px-[.6rem] py-2 font-[inherit]; }
+  input[type="checkbox"] { @apply size-5 w-5 align-middle; }
+  nav ul { @apply m-0 flex list-none flex-wrap gap-1 p-0; }
+  nav a { @apply block rounded-md px-3 py-[.4rem] text-indigo-100 no-underline; }
+  nav a:hover, nav a[aria-current="page"] { @apply bg-white/20 text-white; }
+}
+
+@layer components {
+  .salto { @apply absolute -left-[9999px]; }
+  .salto:focus { @apply left-4 top-4 z-10 bg-white p-2; }
+  header.barra { @apply bg-azul text-white; }
+  .barra__in { @apply mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3; }
+  .marca { @apply text-[1.1rem] font-bold text-white no-underline; }
+  .usuario { @apply flex items-center gap-3 text-[.9rem]; }
+  .usuario form { @apply m-0; }
+  main { @apply mx-auto my-6 max-w-6xl px-4; }
+  .sub { @apply mb-5 mt-0 text-suave; }
+  .tarjeta { @apply mb-5 rounded-[.6rem] border border-borde bg-white p-[1.1rem]; }
+  .rejilla { @apply mb-5 grid gap-4; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+  .kpi { @apply rounded-[.6rem] border border-borde bg-white p-4; }
+  .kpi b { @apply block text-[1.8rem] text-azul; }
+  .kpi span { @apply text-[.9rem] text-suave; }
+  .tabla { @apply overflow-x-auto rounded-[.6rem] border border-borde; }
+  .btn { @apply inline-block min-h-6 cursor-pointer rounded-md border-0 bg-azul2 px-[.95rem] py-2 font-[inherit] text-white no-underline; width: auto; }
+  .btn:hover { @apply bg-azul; }
+  .btn--sec { @apply border border-azul2 bg-white text-azul; }
+  .btn--sec:hover { @apply bg-blue-50; }
+  .btn--peligro { @apply bg-red-700; }
+  .btn--peligro:hover { @apply bg-red-900; }
+  .btn--chico { @apply px-[.6rem] py-1 text-[.85rem]; }
+  .acciones { @apply flex flex-wrap items-center gap-2; }
+  .cabecera { @apply mb-4 flex flex-wrap items-start justify-between gap-4; }
+  .cols { @apply grid gap-4; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+  .aviso { @apply mb-4 rounded-lg border px-4 py-[.7rem]; }
+  .aviso--ok { @apply border-ok bg-okbg text-green-900; }
+  .aviso--error { @apply border-err bg-errbg text-red-900; }
+  .aviso ul { @apply m-0 pl-5; }
+  .error { @apply mx-0 mb-0 mt-1 text-sm text-err; }
+  .insignia { @apply inline-block rounded-full bg-indigo-100 px-[.55rem] py-[.1rem] text-[.8rem] font-semibold text-azul; }
+  .insignia--verde { @apply bg-okbg text-green-900; }
+  .insignia--ambar { @apply bg-ambbg text-amb; }
+  .insignia--rojo { @apply bg-errbg text-red-900; }
+  .fases { @apply m-0 mb-4 flex list-none flex-wrap gap-[.4rem] p-0; }
+  .fases li { @apply min-w-28 flex-1 rounded-lg border-2 border-borde bg-white p-2 text-center text-[.9rem] text-suave; }
+  .fases li.hecha { @apply border-blue-300 bg-blue-50 text-azul; }
+  .fases li.actual { @apply border-azul bg-azul font-bold text-white; }
+  .barra-prog { @apply h-[.6rem] overflow-hidden rounded-full bg-slate-200; }
+  .barra-prog > i { @apply block h-full bg-azul2; }
+  .barra-prog--verde > i { @apply bg-green-700; }
+  .barra-prog--ambar > i { @apply bg-amber-700; }
+  .barra-prog--rojo > i { @apply bg-red-700; }
+  .login { @apply mx-auto my-16 max-w-sm; }
+  .recordar { @apply flex items-center gap-2 font-normal; }
+  .demo { @apply mt-4 text-[.85rem] text-suave; }
+  .vacio { @apply p-4 text-center text-suave; }
+  footer.pie { @apply p-6 text-center text-[.85rem] text-suave; }
+}
+
+@media print {
+  header.barra, footer.pie, .sin-imprimir, .salto { display: none !important; }
+  body { background: #fff; }
+  .tarjeta, .kpi { break-inside: avoid; border-color: #999; }
+  main { margin: 0; max-width: none; }
 }
