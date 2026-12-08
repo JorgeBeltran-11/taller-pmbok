@@ -119,6 +119,17 @@ Contraseña de ambos: `Pmbok2026!`. Funciones: proyectos, fases PMBOK, dominios 
 - Estilos con **Tailwind CSS 4** (`resources/css/app.css`), compilados a `public/css/app.css`.
 - Revisión **WCAG 2.2 AA** documentada en [`docs/accesibilidad.md`](docs/accesibilidad.md).
 
+## Planificación, línea base y exportaciones (spec 007)
+- **Tablero Kanban, cronograma Gantt y matriz RACI** por proyecto (`/proyectos/{id}/planificacion`): las tareas e hitos alimentan a la vez el tablero (por estado) y el Gantt (por fechas). Cada actividad RACI exige exactamente un Aprobador (A) y al menos un Responsable (R).
+- **Línea base y solicitudes de cambio:** presupuesto y fecha de fin aprobados, con versión. El gerente solicita un cambio; el Superadmin lo aprueba o rechaza; al aprobarse se actualiza la línea base y la auditoría guarda el valor anterior y el nuevo.
+- **Exportaciones del CMI:** Excel (.xlsx) y PDF generados en el servidor sin dependencias externas, además del CSV.
+- **Policies:** `ProyectoPolicy` centraliza `ver`, `gestionar` y `aprobar`.
+
+## Monitoreo en el pipeline y alertas
+- En cada PR, el job `monitoreo` despliega la app en un entorno efímero, ejecuta una prueba de carga de 30 s (`scripts/carga.py`), consulta **Prometheus** (latencia p95 con el histograma `pmbok_http_request_duration_seconds_bucket`, tasa de errores 5xx, peticiones por segundo y memoria pico) y publica el artefacto `monitoreo` con `panel-grafana.svg`, `monitoreo.json` y `grafana-dashboard.json`. El comentario automático del PR incluye esas métricas y el enlace al artefacto.
+- **Alertas básicas** (`docker/prometheus/alertas.yml`): sistema no disponible, MongoDB caído, tasa de errores alta, latencia p95 alta y CMI en rojo. Se ven en `http://localhost:9090/alerts` y en el dashboard de Grafana (panel «Alertas activas»).
+- Al hacer merge a `main`, el job `imagen` construye el `Dockerfile` de producción y publica la imagen en GitHub Container Registry (`ghcr.io/<owner>/<repo>`).
+
 ## Arquitectura
 
 ```mermaid
@@ -140,7 +151,7 @@ flowchart LR
 **Decisiones de arquitectura**
 
 - MVC simple de Laravel: los controladores solo coordinan; las reglas de negocio (fases, EVM, CMI, riesgos) viven en servicios, por eso se prueban sin HTTP.
-- Autorización por rol con un middleware (`rol:superadmin`) y aislamiento por proyecto en `ProyectoService::encontrarVisible` (un proyecto ajeno responde 404).
+- Autorización por rol con un middleware (`rol:superadmin`) y aislamiento por proyecto con la **Policy** `ProyectoPolicy` (`ver`, `gestionar`, `aprobar`), aplicada en `ProyectoService::encontrarVisible` y en las vistas con `@can` (un proyecto ajeno responde 404).
 - Un proyecto cerrado queda archivado en solo lectura (`Proyecto::exigirEditable`).
 - MongoDB: los datos que siempre se leen junto con el proyecto se **incrustan**; lo que tiene vida propia se **referencia**.
 
@@ -150,6 +161,7 @@ flowchart LR
 erDiagram
     USERS ||--o{ PROYECTOS : "gerente_id (referencia)"
     PROYECTOS ||--o{ SOLICITUDES_FASE : "proyecto_id (referencia)"
+    PROYECTOS ||--o{ SOLICITUDES_CAMBIO : "proyecto_id (referencia)"
     USERS ||--o{ AUDITORIAS : "usuario_id (referencia)"
     PROYECTOS {
         string codigo UK
@@ -165,6 +177,9 @@ erDiagram
         array indicadores "incrustado (CMI)"
         array entregables "incrustado"
         array riesgos "incrustado"
+        array tareas "incrustado (Kanban y Gantt)"
+        array raci "incrustado"
+        object linea_base "incrustado (version, presupuesto, fecha_fin)"
     }
     USERS {
         string name
@@ -181,6 +196,13 @@ erDiagram
         string resuelto_por
         string comentario
     }
+    SOLICITUDES_CAMBIO {
+        string proyecto_id
+        string tipo "presupuesto o fecha_fin"
+        string valor_anterior
+        string valor_nuevo
+        string estado
+    }
     AUDITORIAS {
         string usuario_nombre
         string accion
@@ -191,16 +213,17 @@ erDiagram
 
 | Colección | Qué se incrusta y por qué | Qué se referencia |
 |---|---|---|
-| `proyectos` | `dominios`, `indicadores`, `entregables` y `riesgos`: se leen siempre con el proyecto y nunca solos | `gerente_id` → `users` |
+| `proyectos` | `dominios`, `indicadores`, `entregables`, `riesgos`, `tareas`, `raci` y `linea_base`: se leen siempre con el proyecto y nunca solos | `gerente_id` → `users` |
 | `solicitudes_fase` | — | `proyecto_id` → `proyectos` (tiene su propio ciclo: pendiente, aprobada, rechazada) |
+| `solicitudes_cambio` | — | `proyecto_id` → `proyectos` (cambios de línea base con su propio ciclo; al aprobarse actualizan `linea_base`) |
 | `auditorias` | — | `usuario_id` → `users` (más una copia del nombre en el momento de la acción) |
 
-**Índices** (se crean con `php artisan pmbok:indices`, que `docker compose up` ejecuta solo): `users.email` (único), `proyectos.codigo` (único), `proyectos.gerente_id`, `proyectos.{fase, estado}`, `solicitudes_fase.{proyecto_id, estado}`, `auditorias.created_at` (descendente).
+**Índices** (se crean con `php artisan pmbok:indices`, que `docker compose up` ejecuta solo): `users.email` (único), `proyectos.codigo` (único), `proyectos.gerente_id`, `proyectos.{fase, estado}`, `solicitudes_fase.{proyecto_id, estado}`, `solicitudes_cambio.{proyecto_id, estado}`, `auditorias.created_at` (descendente).
 
 ## Guía breve de uso
 
-**Superadmin / PMO** (`superadmin@pmbok.test`): crea proyectos y asigna gerente; aprueba o rechaza las solicitudes de cambio de fase (con responsable, fecha y comentario); gestiona usuarios; consulta la auditoría y el cuadro de mando de todo el portafolio, que puede exportar a Excel (CSV) o guardar en PDF.
+**Superadmin / PMO** (`superadmin@pmbok.test`): crea proyectos y asigna gerente; aprueba o rechaza las solicitudes de cambio de fase (con responsable, fecha y comentario); gestiona usuarios; consulta la auditoría y el cuadro de mando de todo el portafolio, que puede exportar a Excel (.xlsx), PDF o CSV; aprueba o rechaza las solicitudes de cambio de la línea base.
 
-**Administrador / gerente** (`julio@pmbok.test`, `david@pmbok.test`, `leonardo@pmbok.test`): ve solo sus proyectos; completa los entregables de la fase, evalúa los dominios PMBOK 7, registra riesgos e indicadores del CMI, sigue el valor ganado y solicita el paso a la siguiente fase.
+**Administrador / gerente** (`julio@pmbok.test`, `david@pmbok.test`, `leonardo@pmbok.test`): ve solo sus proyectos; completa los entregables de la fase, evalúa los dominios PMBOK 7, registra riesgos e indicadores del CMI, sigue el valor ganado y solicita el paso a la siguiente fase, planifica con el tablero Kanban, el cronograma Gantt y la matriz RACI, y pide cambios de la línea base (presupuesto o fecha de fin).
 
 Contraseña de todos los usuarios de demostración: `Pmbok2026!`. Datos de demostración: 1 superadmin, 3 gerentes y 5 proyectos (en Inicio, Planificación, Ejecución, Monitoreo y Cierre, con salud verde, ámbar y roja).

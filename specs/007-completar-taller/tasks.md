@@ -1,0 +1,11 @@
+# Tareas 007
+- [x] T1 Línea base y solicitudes de cambio (modelo, servicio, vistas, auditoría)
+- [x] T2 Tareas, Kanban y Gantt
+- [x] T3 Matriz RACI
+- [x] T4 ProyectoPolicy y tests
+- [x] T5 Exportación .xlsx y PDF
+- [x] T6 Histograma de latencia y memoria en /metrics
+- [x] T7 Job monitoreo, comentario del PR y artefacto del panel
+- [x] T8 Alertas de Prometheus y paneles de Grafana
+- [x] T9 Dockerfile de producción y job imagen
+- [x] T10 Datos de demostración y documentación

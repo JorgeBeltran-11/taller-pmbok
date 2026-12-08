@@ -7,10 +7,14 @@ use App\Enums\Fase;
 use App\Enums\Rol;
 use App\Models\Auditoria;
 use App\Models\Proyecto;
+use App\Models\SolicitudCambio;
 use App\Models\User;
+use App\Services\CambioService;
 use App\Services\CmiService;
 use App\Services\ProyectoService;
+use App\Services\RaciService;
 use App\Services\RiesgoService;
+use App\Services\TareaService;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -67,7 +71,96 @@ class DatabaseSeeder extends Seeder
             ['aprendizaje', 'Lecciones aprendidas registradas', 5, 6, 'uds'],
         ], []);
 
+        $this->planificacion();
         $this->repartirAuditoria($this->equipo);
+    }
+
+    /**
+     * Tareas (Kanban y Gantt), matriz RACI y solicitudes de cambio de demostración.
+     * Cada proyecto se completa una sola vez; los autores rotan entre el equipo.
+     */
+    private function planificacion(): void
+    {
+        $tareas = app(TareaService::class);
+        $raci = app(RaciService::class);
+        $nombres = ['Julio Maldonado' => $this->equipo[0], 'David Leon' => $this->equipo[1], 'Leonardo Mendieta' => $this->equipo[2], 'Jorge Beltran' => $this->equipo[3]];
+
+        $plan = [
+            'PRJ-001' => [
+                ['Levantamiento de requisitos', 'Julio Maldonado', '2026-09-01', '2026-09-20', 'hecha', false],
+                ['Diseño de la base de datos', 'David Leon', '2026-09-21', '2026-10-10', 'hecha', false],
+                ['Módulo de matrículas', 'Leonardo Mendieta', '2026-10-11', '2026-12-15', 'en_curso', false],
+                ['Pruebas de aceptación', 'Julio Maldonado', '2026-12-16', '2027-01-15', 'pendiente', false],
+                ['Puesta en producción', 'Jorge Beltran', '2027-01-20', '2027-01-20', 'pendiente', true],
+            ],
+            'PRJ-002' => [
+                ['Historias de usuario', 'Julio Maldonado', '2026-09-01', '2026-10-15', 'en_curso', false],
+                ['Prototipo de interfaz', 'David Leon', '2026-10-16', '2026-11-30', 'pendiente', false],
+                ['Plan de lanzamiento', 'Jorge Beltran', '2026-12-15', '2026-12-15', 'pendiente', true],
+            ],
+            'PRJ-003' => [
+                ['Inventario de servicios', 'David Leon', '2026-12-01', '2026-12-20', 'en_curso', false],
+                ['Aprobación del acta de constitución', 'Jorge Beltran', '2026-12-21', '2026-12-21', 'pendiente', true],
+            ],
+            'PRJ-004' => [
+                ['Integración con el SRI', 'David Leon', '2026-09-01', '2026-11-15', 'en_curso', false],
+                ['Emisión y firma de comprobantes', 'Leonardo Mendieta', '2026-10-01', '2026-12-10', 'en_curso', false],
+                ['Pruebas de carga', 'Julio Maldonado', '2026-12-11', '2027-01-10', 'pendiente', false],
+                ['Hito de certificación', 'Jorge Beltran', '2027-01-15', '2027-01-15', 'pendiente', true],
+            ],
+        ];
+        $matrices = [
+            'PRJ-001' => [['Aprobar el alcance', ['gerente' => 'R', 'sponsor' => 'A', 'equipo' => 'C', 'cliente' => 'I']], ['Desarrollar el módulo de matrículas', ['gerente' => 'A', 'sponsor' => 'I', 'equipo' => 'R', 'cliente' => 'C']]],
+            'PRJ-002' => [['Validar las historias de usuario', ['gerente' => 'R', 'sponsor' => 'A', 'equipo' => 'C', 'cliente' => 'C']]],
+            'PRJ-003' => [['Aprobar el acta de constitución', ['gerente' => 'R', 'sponsor' => 'A', 'equipo' => 'I', 'cliente' => 'I']]],
+            'PRJ-004' => [['Aceptar la integración con el SRI', ['gerente' => 'R', 'sponsor' => 'A', 'equipo' => 'C', 'cliente' => 'I']], ['Ejecutar las pruebas de carga', ['gerente' => 'A', 'sponsor' => 'I', 'equipo' => 'R', 'cliente' => 'I']]],
+        ];
+
+        foreach ($plan as $codigo => $filas) {
+            $proyecto = Proyecto::query()->where('codigo', $codigo)->first();
+            if ($proyecto === null) {
+                continue;
+            }
+
+            if (empty($proyecto->tareas)) {
+                foreach ($filas as [$nombre, $responsable, $inicio, $fin, $estado, $hito]) {
+                    $actor = $nombres[$responsable];
+                    $tareas->agregar($actor, $proyecto, ['nombre' => $nombre, 'responsable' => $responsable, 'inicio' => $inicio, 'fin' => $fin, 'hito' => $hito]);
+                    $proyecto = $proyecto->fresh() ?? $proyecto;
+                    if ($estado !== 'pendiente') {
+                        $creada = array_values(array_filter($proyecto->tareas, fn (array $t): bool => $t['nombre'] === $nombre))[0];
+                        $tareas->mover($actor, $proyecto, $creada['id'], $estado);
+                        $proyecto = $proyecto->fresh() ?? $proyecto;
+                    }
+                }
+            }
+
+            if (empty($proyecto->raci)) {
+                foreach ($matrices[$codigo] as [$actividad, $asignaciones]) {
+                    $raci->agregar($proyecto->gerente() ?? $this->equipo[3], $proyecto, $actividad, $asignaciones);
+                    $proyecto = $proyecto->fresh() ?? $proyecto;
+                }
+            }
+        }
+
+        $this->cambios();
+    }
+
+    private function cambios(): void
+    {
+        $servicio = app(CambioService::class);
+        [$julio, $david, , $jorge] = $this->equipo;
+
+        $pmo = Proyecto::query()->where('codigo', 'PRJ-002')->first();
+        if ($pmo !== null && SolicitudCambio::query()->where('proyecto_codigo', 'PRJ-002')->count() === 0) {
+            $solicitud = $servicio->solicitar($julio, $pmo, 'fecha_fin', '2027-04-15', 'Se amplía el plazo por la disponibilidad del equipo móvil');
+            $servicio->aprobar($jorge, $solicitud, 'Aprobado por la PMO');
+        }
+
+        $facturacion = Proyecto::query()->where('codigo', 'PRJ-004')->first();
+        if ($facturacion !== null && SolicitudCambio::query()->where('proyecto_codigo', 'PRJ-004')->count() === 0) {
+            $servicio->solicitar($david, $facturacion, 'presupuesto', '56000', 'Horas extra necesarias para cumplir la integración con el SRI');
+        }
     }
 
     /**

@@ -25,6 +25,9 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property array<int, array<string, mixed>> $riesgos
  * @property float $avance_planificado
  * @property float $avance_real
+ * @property array<string, mixed>|null $linea_base
+ * @property array<int, array<string, mixed>> $tareas
+ * @property array<int, array<string, mixed>> $raci
  */
 class Proyecto extends Model
 {
@@ -36,7 +39,7 @@ class Proyecto extends Model
     protected $fillable = [
         'codigo', 'nombre', 'descripcion', 'gerente_id', 'fase', 'estado',
         'fecha_inicio', 'fecha_fin', 'presupuesto', 'costo_real', 'dominios', 'indicadores',
-        'entregables', 'riesgos', 'avance_planificado', 'avance_real',
+        'entregables', 'riesgos', 'avance_planificado', 'avance_real', 'linea_base', 'tareas', 'raci',
     ];
 
     /**
@@ -67,6 +70,23 @@ class Proyecto extends Model
         if ($this->estaArchivado()) {
             throw new ProyectoArchivadoException;
         }
+    }
+
+    /**
+     * Línea base vigente (presupuesto y fecha de fin aprobados). Si nunca se modificó, coincide con los datos del proyecto.
+     *
+     * @return array{version: int, presupuesto: float, fecha_fin: string|null, actualizada_en: string|null}
+     */
+    public function lineaBase(): array
+    {
+        $base = $this->linea_base ?? [];
+
+        return [
+            'version' => (int) ($base['version'] ?? 1),
+            'presupuesto' => (float) ($base['presupuesto'] ?? $this->presupuesto),
+            'fecha_fin' => array_key_exists('fecha_fin', $base) ? $base['fecha_fin'] : $this->fecha_fin,
+            'actualizada_en' => $base['actualizada_en'] ?? null,
+        ];
     }
 
     public function gerente(): ?User

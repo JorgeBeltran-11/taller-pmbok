@@ -25,6 +25,7 @@ class CrearIndices extends Command
                 [['fase' => 1, 'estado' => 1], []],
             ],
             'solicitudes_fase' => [[['proyecto_id' => 1, 'estado' => 1], []]],
+            'solicitudes_cambio' => [[['proyecto_id' => 1, 'estado' => 1], []]],
             'auditorias' => [[['created_at' => -1], []]],
         ];
 

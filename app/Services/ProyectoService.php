@@ -10,6 +10,7 @@ use App\Models\User;
 use DomainException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 class ProyectoService
@@ -37,7 +38,7 @@ class ProyectoService
     {
         $proyecto = Proyecto::find($id);
 
-        if ($proyecto === null || (! $usuario->esSuperadmin() && $proyecto->gerente_id !== $usuario->id)) {
+        if ($proyecto === null || ! Gate::forUser($usuario)->allows('ver', $proyecto)) {
             throw new ModelNotFoundException;
         }
 
@@ -66,6 +67,14 @@ class ProyectoService
             'indicadores' => [],
             'entregables' => $this->entregablesPorDefecto(),
             'riesgos' => [],
+            'tareas' => [],
+            'raci' => [],
+            'linea_base' => [
+                'version' => 1,
+                'presupuesto' => (float) $datos['presupuesto'],
+                'fecha_fin' => $datos['fecha_fin'] ?? null,
+                'actualizada_en' => now()->toIso8601String(),
+            ],
         ]);
 
         $this->auditoria->registrar($actor, 'crear', 'proyecto', $proyecto->id, "Proyecto {$proyecto->codigo} creado");

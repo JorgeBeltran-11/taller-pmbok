@@ -11,6 +11,7 @@ use App\Http\Requests\EvaluarDominiosRequest;
 use App\Http\Requests\GuardarEntregableRequest;
 use App\Http\Requests\GuardarProyectoRequest;
 use App\Models\User;
+use App\Services\CambioService;
 use App\Services\CmiService;
 use App\Services\EvmService;
 use App\Services\ProyectoService;
@@ -31,6 +32,7 @@ class ProyectoController extends Controller
         private readonly EvmService $evm,
         private readonly SolicitudFaseService $solicitudes,
         private readonly RiesgoService $riesgos,
+        private readonly CambioService $cambios,
     ) {}
 
     private function actor(Request $request): User
@@ -80,6 +82,9 @@ class ProyectoController extends Controller
             'solicitudPendiente' => $this->solicitudes->pendienteDe($proyecto),
             'fases' => Fase::cases(),
             'riesgos' => $this->riesgos->listar($proyecto),
+            'cambios' => $this->cambios->deProyecto($proyecto),
+            'lineaBase' => $proyecto->lineaBase(),
+            'tiposCambio' => CambioService::TIPOS,
         ]);
     }
 

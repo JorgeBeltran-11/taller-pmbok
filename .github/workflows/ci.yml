@@ -110,10 +110,86 @@ jobs:
         with:
           args: -Dsonar.qualitygate.wait=true
 
+  monitoreo:
+    name: monitoreo
+    needs: tests
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017
+    outputs:
+      p95_ms: ${{ steps.resumen.outputs.p95_ms }}
+      tasa_errores: ${{ steps.resumen.outputs.tasa_errores }}
+      rps: ${{ steps.resumen.outputs.rps }}
+      memoria_mb: ${{ steps.resumen.outputs.memoria_mb }}
+      peticiones: ${{ steps.resumen.outputs.peticiones }}
+      alertas: ${{ steps.resumen.outputs.alertas }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mongodb
+          tools: composer:v2
+      - name: Instalar dependencias
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+      - name: Desplegar la aplicación en el entorno efímero
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan pmbok:indices
+          php artisan db:seed --force
+          PHP_CLI_SERVER_WORKERS=4 nohup php artisan serve --host=127.0.0.1 --port=8000 > servidor.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/estado >/dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8000/estado
+      - name: Iniciar Prometheus
+        run: |
+          docker run -d --name prometheus --network host \
+            -v "$PWD/docker/prometheus/ci.yml:/etc/prometheus/prometheus.yml:ro" \
+            -v "$PWD/docker/prometheus/alertas.yml:/etc/prometheus-ci/alertas.yml:ro" \
+            prom/prometheus:latest
+          for i in $(seq 1 30); do curl -sf http://localhost:9090/-/ready >/dev/null && break; sleep 1; done
+          sleep 6
+      - name: Prueba de carga (30 s, 6 usuarios simultáneos)
+        run: python3 scripts/carga.py http://127.0.0.1:8000 30 6 carga.json
+      - name: Recoger métricas de Prometheus
+        id: resumen
+        run: |
+          sleep 6
+          python3 scripts/resumen_prometheus.py http://localhost:9090 carga.json monitoreo
+          cp docker/grafana/dashboards/pmbok.json monitoreo/grafana-dashboard.json
+          cp docker/prometheus/alertas.yml monitoreo/alertas.yml
+      - name: Resumen en la ejecución
+        if: always()
+        run: |
+          {
+            echo '## Monitoreo con Prometheus'
+            echo
+            if [ -f monitoreo/monitoreo.json ]; then
+              echo '```json'
+              cat monitoreo/monitoreo.json
+              echo '```'
+            else
+              echo 'No se generaron métricas.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monitoreo
+          path: |
+            monitoreo/
+            carga.json
+            servidor.log
+
   comentario:
     name: comentario
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [estatico, tests, quality-gate]
+    needs: [estatico, tests, quality-gate, monitoreo]
     runs-on: ubuntu-latest
     steps:
       - name: Publicar o actualizar el comentario del PR
@@ -122,6 +198,13 @@ jobs:
           RES_ESTATICO: ${{ needs.estatico.result }}
           RES_TESTS: ${{ needs.tests.result }}
           RES_GATE: ${{ needs.quality-gate.result }}
+          RES_MONITOREO: ${{ needs.monitoreo.result }}
+          P95_MS: ${{ needs.monitoreo.outputs.p95_ms }}
+          TASA_ERRORES: ${{ needs.monitoreo.outputs.tasa_errores }}
+          RPS: ${{ needs.monitoreo.outputs.rps }}
+          MEMORIA_MB: ${{ needs.monitoreo.outputs.memoria_mb }}
+          PETICIONES: ${{ needs.monitoreo.outputs.peticiones }}
+          ALERTAS: ${{ needs.monitoreo.outputs.alertas }}
           TOTAL: ${{ needs.tests.outputs.total }}
           FALLIDOS: ${{ needs.tests.outputs.fallidos }}
           COBERTURA: ${{ needs.tests.outputs.cobertura }}
@@ -139,6 +222,7 @@ jobs:
               e.RES_ESTATICO !== 'success' ? 'análisis estático' : null,
               e.RES_TESTS !== 'success' ? 'tests' : null,
               e.RES_GATE !== 'success' ? 'Quality Gate' : null,
+              e.RES_MONITOREO !== 'success' ? 'monitoreo' : null,
             ].filter(Boolean);
             const veredicto = fallos.length === 0
               ? '**Resultado: el PR cumple todos los requisitos de calidad.**'
@@ -153,6 +237,20 @@ jobs:
               `| Tests | ${icono(e.RES_TESTS)} ${texto(e.RES_TESTS)} | ${e.TOTAL || 0} ejecutados, ${e.FALLIDOS || 0} con fallos |`,
               `| Cobertura | ${e.COBERTURA && e.COBERTURA !== 'N/D' ? e.COBERTURA + ' %' : 'N/D'} | Mínimo exigido: 80 % en lógica nueva |`,
               `| Quality Gate (SonarQube) | ${icono(e.RES_GATE)} ${texto(e.RES_GATE)} | [Ver detalle](${detalle}) |`,
+              `| Monitoreo (Prometheus) | ${icono(e.RES_MONITOREO)} ${texto(e.RES_MONITOREO)} | Prueba de carga de 30 s con 6 usuarios simultáneos |`,
+              '',
+              '### Métricas de la prueba de carga',
+              '',
+              '| Métrica | Valor |',
+              '|---|---|',
+              `| Latencia p95 | ${e.P95_MS || 'N/D'} ms |`,
+              `| Tasa de errores 5xx | ${e.TASA_ERRORES || 'N/D'} % |`,
+              `| Peticiones por segundo | ${e.RPS || 'N/D'} |`,
+              `| Memoria pico del proceso PHP | ${e.MEMORIA_MB || 'N/D'} MB |`,
+              `| Peticiones atendidas | ${e.PETICIONES || 'N/D'} |`,
+              `| Alertas de Prometheus activas | ${e.ALERTAS || 0} |`,
+              '',
+              `**Panel de Grafana:** descarga el artefacto \`monitoreo\` de [la ejecución](${e.RUN_URL}#artifacts) (\`panel-grafana.svg\` con el resultado y \`grafana-dashboard.json\` para importarlo en Grafana).`,
               '',
               veredicto,
               '',
@@ -168,3 +266,31 @@ jobs:
             } else {
               await github.rest.issues.createComment({ owner, repo, issue_number, body: cuerpo });
             }
+
+  imagen:
+    name: imagen
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [estatico, tests, quality-gate, monitoreo]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nombre de la imagen en minúsculas
+        run: echo "IMAGEN=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Construir y publicar la imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGEN }}:latest
+            ${{ env.IMAGEN }}:${{ github.sha }}

@@ -20,6 +20,11 @@ class MetricasService
 
     public const CLAVE_MILISEGUNDOS = 'metricas.http_ms';
 
+    public const CLAVE_BUCKET = 'metricas.http_bucket.';
+
+    /** Límites (en segundos) del histograma de latencia. */
+    public const LIMITES = ['0.05', '0.1', '0.25', '0.5', '1', '2.5', '5'];
+
     public function __construct(
         private readonly HealthService $salud,
         private readonly CmiService $cmi,
@@ -31,6 +36,11 @@ class MetricasService
         Cache::increment(self::CLAVE_MILISEGUNDOS, (int) round($milisegundos));
         if ($estado >= 500) {
             Cache::increment(self::CLAVE_ERRORES);
+        }
+        foreach (self::LIMITES as $limite) {
+            if ($milisegundos / 1000 <= (float) $limite) {
+                Cache::increment(self::CLAVE_BUCKET.$limite);
+            }
         }
     }
 
@@ -44,6 +54,14 @@ class MetricasService
         $this->metrica($lineas, 'pmbok_http_errors_total', 'counter', 'Respuestas HTTP con error 5xx.', [['', (int) Cache::get(self::CLAVE_ERRORES, 0)]]);
         $this->metrica($lineas, 'pmbok_http_request_duration_seconds_sum', 'counter', 'Tiempo total de respuesta en segundos.', [['', $segundos]]);
         $this->metrica($lineas, 'pmbok_http_request_duration_seconds_count', 'counter', 'Cantidad de respuestas medidas.', [['', $total]]);
+
+        $buckets = [];
+        foreach (self::LIMITES as $limite) {
+            $buckets[] = ['{le="'.$limite.'"}', (int) Cache::get(self::CLAVE_BUCKET.$limite, 0)];
+        }
+        $buckets[] = ['{le="+Inf"}', $total];
+        $this->metrica($lineas, 'pmbok_http_request_duration_seconds_bucket', 'counter', 'Histograma acumulado de la latencia de respuesta (para calcular percentiles).', $buckets);
+        $this->metrica($lineas, 'pmbok_memory_peak_bytes', 'gauge', 'Pico de memoria del proceso PHP que atiende la petición.', [['', memory_get_peak_usage(true)]]);
 
         $estado = $this->salud->estado();
         $this->metrica($lineas, 'pmbok_up', 'gauge', 'Sistema operativo (1) o degradado (0).', [['', $estado['estado'] === 'operativo' ? 1 : 0]]);
