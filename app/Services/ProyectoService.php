@@ -45,7 +45,7 @@ class ProyectoService
     }
 
     /**
-     * @param  array{codigo: string, nombre: string, descripcion?: string|null, gerente_id: string, fecha_inicio?: string|null, fecha_fin?: string|null, presupuesto: float|int|string, costo_real?: float|int|string|null}  $datos
+     * @param  array{codigo: string, nombre: string, descripcion?: string|null, gerente_id: string, fecha_inicio?: string|null, fecha_fin?: string|null, presupuesto: float|int|string, costo_real?: float|int|string|null, avance_planificado?: float|int|string|null, avance_real?: float|int|string|null}  $datos
      */
     public function crear(User $actor, array $datos): Proyecto
     {
