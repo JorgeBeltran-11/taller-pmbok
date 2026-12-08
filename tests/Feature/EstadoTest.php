@@ -65,8 +65,8 @@ class EstadoTest extends TestCase
             ]);
     }
 
-    public function test_la_raiz_redirige_a_la_pagina_de_estado(): void
+    public function test_la_raiz_redirige_al_panel(): void
     {
-        $this->get('/')->assertRedirect('/estado');
+        $this->get('/')->assertRedirect('/panel');
     }
 }
