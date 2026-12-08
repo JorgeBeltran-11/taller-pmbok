@@ -6,6 +6,7 @@ use App\Enums\DominioDesempeno;
 use App\Enums\EstadoProyecto;
 use App\Enums\Fase;
 use App\Enums\Perspectiva;
+use App\Exceptions\ProyectoArchivadoException;
 use App\Http\Requests\EvaluarDominiosRequest;
 use App\Http\Requests\GuardarEntregableRequest;
 use App\Http\Requests\GuardarProyectoRequest;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Services\CmiService;
 use App\Services\EvmService;
 use App\Services\ProyectoService;
+use App\Services\RiesgoService;
 use App\Services\SolicitudFaseService;
 use App\Services\UsuarioService;
 use DomainException;
@@ -28,6 +30,7 @@ class ProyectoController extends Controller
         private readonly CmiService $cmi,
         private readonly EvmService $evm,
         private readonly SolicitudFaseService $solicitudes,
+        private readonly RiesgoService $riesgos,
     ) {}
 
     private function actor(Request $request): User
@@ -76,6 +79,7 @@ class ProyectoController extends Controller
             'evm' => $this->evm->calcular((float) $proyecto->presupuesto, (float) $proyecto->avance_planificado, (float) $proyecto->avance_real, (float) $proyecto->costo_real),
             'solicitudPendiente' => $this->solicitudes->pendienteDe($proyecto),
             'fases' => Fase::cases(),
+            'riesgos' => $this->riesgos->listar($proyecto),
         ]);
     }
 
@@ -166,6 +170,8 @@ class ProyectoController extends Controller
 
         try {
             $this->proyectos->alternarEntregable($actor, $proyecto, $entregable);
+        } catch (ProyectoArchivadoException $e) {
+            return back()->with('error', $e->getMessage());
         } catch (DomainException) {
             abort(404);
         }

@@ -16,6 +16,8 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property Fase $fase_destino
  * @property EstadoSolicitud $estado
  * @property string|null $comentario
+ * @property string|null $resuelto_por
+ * @property string|null $resuelto_en
  */
 class SolicitudFase extends Model
 {
@@ -27,6 +29,7 @@ class SolicitudFase extends Model
     protected $fillable = [
         'proyecto_id', 'proyecto_codigo', 'solicitante_id', 'solicitante_nombre',
         'fase_origen', 'fase_destino', 'estado', 'comentario',
+        'resuelto_por', 'resuelto_en',
     ];
 
     /**

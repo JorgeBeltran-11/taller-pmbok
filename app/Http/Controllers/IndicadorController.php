@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\ProyectoArchivadoException;
 use App\Http\Requests\GuardarIndicadorRequest;
 use App\Models\User;
 use App\Services\CmiService;
@@ -48,6 +49,8 @@ class IndicadorController extends Controller
 
         try {
             $this->cmi->actualizarValor($actor, $proyecto, $indicador, (float) $datos['actual']);
+        } catch (ProyectoArchivadoException $e) {
+            return back()->with('error', $e->getMessage());
         } catch (DomainException) {
             abort(404);
         }
@@ -62,6 +65,8 @@ class IndicadorController extends Controller
 
         try {
             $this->cmi->eliminar($actor, $proyecto, $indicador);
+        } catch (ProyectoArchivadoException $e) {
+            return back()->with('error', $e->getMessage());
         } catch (DomainException) {
             abort(404);
         }

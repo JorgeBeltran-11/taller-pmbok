@@ -124,4 +124,31 @@ class CmiTest extends MongoTestCase
 
         $this->actingAs($super)->get('/cmi')->assertOk()->assertSee('Visible para PMO');
     }
+
+    public function test_exporta_los_indicadores_a_csv_para_excel(): void
+    {
+        $gerente = $this->usuario();
+        $proyecto = $this->proyecto($gerente, ['codigo' => 'EXP-1', 'nombre' => 'Proyecto exportado']);
+        $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/indicadores", $this->indicador(['actual' => '50']));
+        $this->proyecto($this->usuario(), ['codigo' => 'AJENO-1']);
+
+        $respuesta = $this->actingAs($gerente)->get('/cmi/exportar');
+
+        $respuesta->assertOk()->assertDownload('cmi-portafolio.csv');
+        $contenido = $respuesta->streamedContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $contenido);
+        $this->assertStringContainsString('Código;Proyecto;Fase', $contenido);
+        $this->assertStringContainsString('EXP-1;"Proyecto exportado"', $contenido);
+        $this->assertStringContainsString('Financiera;"Costo dentro del plan"', $contenido);
+        $this->assertStringNotContainsString('AJENO-1', $contenido);
+    }
+
+    public function test_la_pagina_del_cmi_ofrece_exportar_e_imprimir(): void
+    {
+        $this->actingAs($this->usuario())->get('/cmi')
+            ->assertOk()
+            ->assertSee('Exportar a Excel')
+            ->assertSee('Imprimir o guardar en PDF')
+            ->assertSee('grafica-cmi', false);
+    }
 }

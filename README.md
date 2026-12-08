@@ -102,7 +102,7 @@ Tras `docker compose up` el sitio queda en http://localhost:8000 con datos de de
 | Usuario | Correo | Rol |
 |---|---|---|
 | PMO | `superadmin@pmbok.test` | Superadmin: portafolio completo, usuarios, auditoría |
-| Gerente | `gerente@pmbok.test` | Administrador: solo sus proyectos |
+| Gerentes | `julio@pmbok.test`, `david@pmbok.test`, `leonardo@pmbok.test` | Administrador: solo sus proyectos |
 
 Contraseña de ambos: `Pmbok2026!`. Funciones: proyectos, fases PMBOK, dominios de desempeño, cuadro de mando integral, usuarios y auditoría. Pruebas: `docker compose exec app php artisan test`.
 
@@ -114,3 +114,89 @@ Contraseña de ambos: `Pmbok2026!`. Funciones: proyectos, fases PMBOK, dominios 
 | Métricas del sitio (Prometheus) | http://localhost:8000/metrics |
 | Prometheus | http://localhost:9090 |
 | Grafana (panel «PMBOK · Gestor de proyectos») | http://localhost:3000 (usuario `admin`, contraseña `admin`) |
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    Navegador["Navegador<br/>(Blade + CSS)"] -->|HTTP| Laravel
+    subgraph Laravel["Laravel 13 (MVC simple)"]
+        direction TB
+        Rutas["Rutas + Middleware<br/>auth · rol · MedirPeticiones"] --> Controladores["Controladores delgados"]
+        Controladores --> Requests["Form Requests<br/>(validación)"]
+        Controladores --> Servicios["Servicios<br/>Proyecto · Cmi · Evm · Riesgo<br/>SolicitudFase · Usuario · Auditoria · Metricas"]
+        Servicios --> Modelos["Modelos Eloquent-MongoDB"]
+    end
+    Modelos --> Mongo[("MongoDB 7")]
+    Prometheus["Prometheus :9090"] -->|scrape /metrics| Laravel
+    Grafana["Grafana :3000"] --> Prometheus
+    GitHub["GitHub Actions<br/>Pint · Larastan · PHPUnit · SonarQube"] -.->|Quality Gate bloquea el merge| Laravel
+```
+
+**Decisiones de arquitectura**
+
+- MVC simple de Laravel: los controladores solo coordinan; las reglas de negocio (fases, EVM, CMI, riesgos) viven en servicios, por eso se prueban sin HTTP.
+- Autorización por rol con un middleware (`rol:superadmin`) y aislamiento por proyecto en `ProyectoService::encontrarVisible` (un proyecto ajeno responde 404).
+- Un proyecto cerrado queda archivado en solo lectura (`Proyecto::exigirEditable`).
+- MongoDB: los datos que siempre se leen junto con el proyecto se **incrustan**; lo que tiene vida propia se **referencia**.
+
+## Modelo de datos en MongoDB
+
+```mermaid
+erDiagram
+    USERS ||--o{ PROYECTOS : "gerente_id (referencia)"
+    PROYECTOS ||--o{ SOLICITUDES_FASE : "proyecto_id (referencia)"
+    USERS ||--o{ AUDITORIAS : "usuario_id (referencia)"
+    PROYECTOS {
+        string codigo UK
+        string nombre
+        string gerente_id
+        string fase
+        string estado
+        float presupuesto
+        float costo_real
+        float avance_planificado
+        float avance_real
+        object dominios "incrustado"
+        array indicadores "incrustado (CMI)"
+        array entregables "incrustado"
+        array riesgos "incrustado"
+    }
+    USERS {
+        string name
+        string email UK
+        string password
+        string rol
+        bool activo
+    }
+    SOLICITUDES_FASE {
+        string proyecto_id
+        string fase_origen
+        string fase_destino
+        string estado
+        string resuelto_por
+        string comentario
+    }
+    AUDITORIAS {
+        string usuario_nombre
+        string accion
+        string entidad
+        string detalle
+    }
+```
+
+| Colección | Qué se incrusta y por qué | Qué se referencia |
+|---|---|---|
+| `proyectos` | `dominios`, `indicadores`, `entregables` y `riesgos`: se leen siempre con el proyecto y nunca solos | `gerente_id` → `users` |
+| `solicitudes_fase` | — | `proyecto_id` → `proyectos` (tiene su propio ciclo: pendiente, aprobada, rechazada) |
+| `auditorias` | — | `usuario_id` → `users` (más una copia del nombre en el momento de la acción) |
+
+**Índices** (se crean con `php artisan pmbok:indices`, que `docker compose up` ejecuta solo): `users.email` (único), `proyectos.codigo` (único), `proyectos.gerente_id`, `proyectos.{fase, estado}`, `solicitudes_fase.{proyecto_id, estado}`, `auditorias.created_at` (descendente).
+
+## Guía breve de uso
+
+**Superadmin / PMO** (`superadmin@pmbok.test`): crea proyectos y asigna gerente; aprueba o rechaza las solicitudes de cambio de fase (con responsable, fecha y comentario); gestiona usuarios; consulta la auditoría y el cuadro de mando de todo el portafolio, que puede exportar a Excel (CSV) o guardar en PDF.
+
+**Administrador / gerente** (`julio@pmbok.test`, `david@pmbok.test`, `leonardo@pmbok.test`): ve solo sus proyectos; completa los entregables de la fase, evalúa los dominios PMBOK 7, registra riesgos e indicadores del CMI, sigue el valor ganado y solicita el paso a la siguiente fase.
+
+Contraseña de todos los usuarios de demostración: `Pmbok2026!`. Datos de demostración: 1 superadmin, 3 gerentes y 5 proyectos (en Inicio, Planificación, Ejecución, Monitoreo y Cierre, con salud verde, ámbar y roja).
