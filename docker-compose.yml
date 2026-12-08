@@ -14,6 +14,7 @@ services:
       - .:/var/www/html
     environment:
       MONGODB_URI: mongodb://mongodb:27017
+      PHP_CLI_SERVER_WORKERS: "4"
     depends_on:
       mongodb:
         condition: service_healthy
@@ -29,6 +30,31 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # Observabilidad: Prometheus recoge /metrics y Grafana muestra el panel PMBOK
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - app
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/pmbok.json
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
 
   # SonarQube local (opcional): docker compose --profile quality up -d
   sonarqube:

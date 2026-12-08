@@ -87,4 +87,52 @@ class UsuarioTest extends MongoTestCase
     {
         $this->actingAs($this->usuario(Rol::Superadmin))->get('/auditoria')->assertOk()->assertSee('Aún no hay registros');
     }
+
+    public function test_edita_nombre_rol_y_contrasena(): void
+    {
+        $super = $this->usuario(Rol::Superadmin);
+        $gerente = $this->usuario(Rol::Administrador, ['email' => 'edit@pmbok.test']);
+
+        $this->actingAs($super)->get("/usuarios/{$gerente->id}/editar")->assertOk()->assertSee('edit@pmbok.test');
+        $this->actingAs($super)->put("/usuarios/{$gerente->id}", [
+            'name' => 'Nombre Nuevo', 'rol' => 'superadmin', 'password' => 'OtraClave123',
+        ])->assertRedirect('/usuarios');
+
+        $gerente->refresh();
+        $this->assertSame('Nombre Nuevo', $gerente->name);
+        $this->assertTrue($gerente->esSuperadmin());
+        $this->post('/salir');
+        $this->post('/ingresar', ['email' => 'edit@pmbok.test', 'password' => 'OtraClave123'])->assertRedirect('/panel');
+    }
+
+    public function test_editar_sin_contrasena_conserva_la_actual(): void
+    {
+        $super = $this->usuario(Rol::Superadmin);
+        $gerente = $this->usuario();
+        $hash = $gerente->password;
+
+        $this->actingAs($super)->put("/usuarios/{$gerente->id}", ['name' => 'Solo nombre', 'rol' => 'administrador'])
+            ->assertRedirect('/usuarios');
+
+        $this->assertSame($hash, $gerente->fresh()->password);
+    }
+
+    public function test_no_puede_cambiar_su_propio_rol_y_valida_la_edicion(): void
+    {
+        $super = $this->usuario(Rol::Superadmin);
+
+        $this->actingAs($super)->put("/usuarios/{$super->id}", ['name' => 'Yo', 'rol' => 'administrador'])
+            ->assertSessionHas('error');
+        $this->assertTrue($super->fresh()->esSuperadmin());
+        $this->actingAs($super)->put("/usuarios/{$super->id}", ['name' => '', 'rol' => 'x', 'password' => 'corta'])
+            ->assertSessionHasErrors(['name', 'rol', 'password']);
+    }
+
+    public function test_el_administrador_no_edita_usuarios(): void
+    {
+        $gerente = $this->usuario();
+
+        $this->actingAs($gerente)->get("/usuarios/{$gerente->id}/editar")->assertForbidden();
+        $this->actingAs($gerente)->put("/usuarios/{$gerente->id}", ['name' => 'X', 'rol' => 'superadmin'])->assertForbidden();
+    }
 }

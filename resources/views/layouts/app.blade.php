@@ -18,6 +18,7 @@
                 <li><a href="{{ route('proyectos.index') }}" @if(request()->routeIs('proyectos.*')) aria-current="page" @endif>Proyectos</a></li>
                 <li><a href="{{ route('cmi') }}" @if(request()->routeIs('cmi')) aria-current="page" @endif>Cuadro de mando</a></li>
                 @if(auth()->user()->esSuperadmin())
+                <li><a href="{{ route('solicitudes.index') }}" @if(request()->routeIs('solicitudes.*')) aria-current="page" @endif>Solicitudes</a></li>
                 <li><a href="{{ route('usuarios.index') }}" @if(request()->routeIs('usuarios.*')) aria-current="page" @endif>Usuarios</a></li>
                 <li><a href="{{ route('auditoria') }}" @if(request()->routeIs('auditoria')) aria-current="page" @endif>Auditoría</a></li>
                 @endif

@@ -20,6 +20,9 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property float $costo_real
  * @property array<string, array<string, mixed>> $dominios
  * @property array<int, array<string, mixed>> $indicadores
+ * @property array<int, array<string, mixed>> $entregables
+ * @property float $avance_planificado
+ * @property float $avance_real
  */
 class Proyecto extends Model
 {
@@ -31,6 +34,7 @@ class Proyecto extends Model
     protected $fillable = [
         'codigo', 'nombre', 'descripcion', 'gerente_id', 'fase', 'estado',
         'fecha_inicio', 'fecha_fin', 'presupuesto', 'costo_real', 'dominios', 'indicadores',
+        'entregables', 'avance_planificado', 'avance_real',
     ];
 
     /**
@@ -43,6 +47,8 @@ class Proyecto extends Model
             'estado' => EstadoProyecto::class,
             'presupuesto' => 'float',
             'costo_real' => 'float',
+            'avance_planificado' => 'float',
+            'avance_real' => 'float',
         ];
     }
 

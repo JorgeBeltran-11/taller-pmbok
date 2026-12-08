@@ -7,6 +7,7 @@ use App\Enums\Rol;
 use App\Models\Proyecto;
 use App\Models\User;
 use App\Services\CmiService;
+use App\Services\ProyectoService;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -20,17 +21,33 @@ class DatabaseSeeder extends Seeder
         $gerente = $this->usuario('Jorge Beltran (Administrador)', 'gerente@pmbok.test', Rol::Administrador);
         $otro = $this->usuario('Jorge Beltran (Administrador 2)', 'ana@pmbok.test', Rol::Administrador);
 
-        $this->proyecto('PRJ-001', 'Portal de matrículas', $gerente, Fase::Ejecucion, 45000, 21000, [
+        $this->proyecto('PRJ-001', 'Portal de matrículas', $gerente, Fase::Ejecucion, 45000, 21000, 50, 46, [
             ['financiera', 'Desviación de costo', 100, 92, '%'],
             ['clientes', 'Satisfacción de usuarios', 90, 78, '%'],
             ['procesos', 'Entregables a tiempo', 20, 17, 'uds'],
             ['aprendizaje', 'Horas de capacitación', 40, 24, 'h'],
         ], $super);
-        $this->proyecto('PRJ-002', 'App móvil de seguimiento', $gerente, Fase::Planificacion, 28000, 3500, [
+        $this->proyecto('PRJ-002', 'App móvil de seguimiento', $gerente, Fase::Planificacion, 28000, 3500, 15, 12, [
             ['financiera', 'Presupuesto ejecutado según plan', 100, 55, '%'],
             ['procesos', 'Historias de usuario aprobadas', 30, 12, 'uds'],
         ], $super);
-        $this->proyecto('PRJ-003', 'Migración a la nube', $otro, Fase::Inicio, 60000, 0, [], $super);
+        $this->proyecto('PRJ-003', 'Migración a la nube', $otro, Fase::Inicio, 60000, 0, 0, 0, [], $super);
+    }
+
+    /**
+     * Entregables por defecto, con los de las fases ya superadas marcados como completos.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function entregables(Fase $faseActual): array
+    {
+        $entregables = app(ProyectoService::class)->entregablesPorDefecto();
+
+        foreach ($entregables as $indice => $entregable) {
+            $entregables[$indice]['completado'] = Fase::from($entregable['fase'])->orden() < $faseActual->orden();
+        }
+
+        return $entregables;
     }
 
     private function usuario(string $nombre, string $correo, Rol $rol): User
@@ -48,9 +65,17 @@ class DatabaseSeeder extends Seeder
     /**
      * @param  list<array{0: string, 1: string, 2: int, 3: int, 4: string}>  $indicadores
      */
-    private function proyecto(string $codigo, string $nombre, User $gerente, Fase $fase, float $presupuesto, float $costo, array $indicadores, User $actor): void
+    private function proyecto(string $codigo, string $nombre, User $gerente, Fase $fase, float $presupuesto, float $costo, float $avancePlan, float $avanceReal, array $indicadores, User $actor): void
     {
-        if (Proyecto::query()->where('codigo', $codigo)->exists()) {
+        $existente = Proyecto::query()->where('codigo', $codigo)->first();
+        if ($existente !== null) {
+            if (empty($existente->entregables)) {
+                $existente->entregables = $this->entregables($existente->fase);
+                $existente->avance_planificado = $avancePlan;
+                $existente->avance_real = $avanceReal;
+                $existente->save();
+            }
+
             return;
         }
 
@@ -65,8 +90,11 @@ class DatabaseSeeder extends Seeder
             'fecha_fin' => '2027-03-31',
             'presupuesto' => $presupuesto,
             'costo_real' => $costo,
+            'avance_planificado' => $avancePlan,
+            'avance_real' => $avanceReal,
             'dominios' => [],
             'indicadores' => [],
+            'entregables' => $this->entregables($fase),
         ]);
 
         $cmi = app(CmiService::class);

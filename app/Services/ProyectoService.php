@@ -10,6 +10,7 @@ use App\Models\User;
 use DomainException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class ProyectoService
 {
@@ -59,8 +60,11 @@ class ProyectoService
             'fecha_fin' => $datos['fecha_fin'] ?? null,
             'presupuesto' => (float) $datos['presupuesto'],
             'costo_real' => (float) ($datos['costo_real'] ?? 0),
+            'avance_planificado' => (float) ($datos['avance_planificado'] ?? 0),
+            'avance_real' => (float) ($datos['avance_real'] ?? 0),
             'dominios' => [],
             'indicadores' => [],
+            'entregables' => $this->entregablesPorDefecto(),
         ]);
 
         $this->auditoria->registrar($actor, 'crear', 'proyecto', $proyecto->id, "Proyecto {$proyecto->codigo} creado");
@@ -83,6 +87,8 @@ class ProyectoService
             'fecha_fin' => $datos['fecha_fin'] ?? null,
             'presupuesto' => (float) $datos['presupuesto'],
             'costo_real' => (float) ($datos['costo_real'] ?? 0),
+            'avance_planificado' => (float) ($datos['avance_planificado'] ?? 0),
+            'avance_real' => (float) ($datos['avance_real'] ?? 0),
         ]);
         $proyecto->save();
 
@@ -100,7 +106,12 @@ class ProyectoService
         $this->auditoria->registrar($actor, 'eliminar', 'proyecto', $id, "Proyecto {$codigo} eliminado");
     }
 
-    public function avanzarFase(User $actor, Proyecto $proyecto): Proyecto
+    /**
+     * Comprueba que el proyecto puede pasar a la fase siguiente y la devuelve.
+     *
+     * @throws DomainException
+     */
+    public function verificarPuedeAvanzar(Proyecto $proyecto): Fase
     {
         if ($proyecto->estado === EstadoProyecto::Cerrado) {
             throw new DomainException('El proyecto está cerrado y no admite cambios de fase.');
@@ -111,7 +122,20 @@ class ProyectoService
             throw new DomainException('El proyecto ya está en la última fase (Cierre).');
         }
 
-        return $this->cambiarFase($actor, $proyecto, $siguiente);
+        $pendientes = count(array_filter(
+            $proyecto->entregables ?? [],
+            fn (array $e): bool => $e['fase'] === $proyecto->fase->value && ! $e['completado'],
+        ));
+        if ($pendientes > 0) {
+            throw new DomainException("Faltan {$pendientes} entregables por completar en la fase {$proyecto->fase->etiqueta()}.");
+        }
+
+        return $siguiente;
+    }
+
+    public function avanzarFase(User $actor, Proyecto $proyecto): Proyecto
+    {
+        return $this->cambiarFase($actor, $proyecto, $this->verificarPuedeAvanzar($proyecto));
     }
 
     public function retrocederFase(User $actor, Proyecto $proyecto): Proyecto
@@ -164,6 +188,65 @@ class ProyectoService
         $this->auditoria->registrar($actor, 'actualizar', 'proyecto', $proyecto->id, "Dominios de desempeño evaluados en {$proyecto->codigo}");
 
         return $proyecto;
+    }
+
+    /**
+     * Entregables que se crean con cada proyecto, uno o dos por fase.
+     *
+     * @return array<int, array{id: string, fase: string, nombre: string, completado: bool}>
+     */
+    public function entregablesPorDefecto(): array
+    {
+        $plantilla = [
+            'inicio' => ['Acta de constitución del proyecto', 'Registro de interesados'],
+            'planificacion' => ['Plan de gestión del proyecto', 'Cronograma y presupuesto aprobados'],
+            'ejecucion' => ['Incremento de software entregado'],
+            'monitoreo' => ['Informe de avance y de calidad'],
+            'cierre' => ['Aceptación del cliente', 'Informe de lecciones aprendidas'],
+        ];
+
+        $entregables = [];
+        foreach ($plantilla as $fase => $nombres) {
+            foreach ($nombres as $nombre) {
+                $entregables[] = ['id' => (string) Str::uuid(), 'fase' => $fase, 'nombre' => $nombre, 'completado' => false];
+            }
+        }
+
+        return $entregables;
+    }
+
+    public function agregarEntregable(User $actor, Proyecto $proyecto, string $fase, string $nombre): void
+    {
+        $entregables = array_values($proyecto->entregables ?? []);
+        $entregables[] = ['id' => (string) Str::uuid(), 'fase' => $fase, 'nombre' => $nombre, 'completado' => false];
+
+        $proyecto->entregables = $entregables;
+        $proyecto->save();
+
+        $this->auditoria->registrar($actor, 'crear', 'entregable', $proyecto->id, "Entregable «{$nombre}» agregado a {$proyecto->codigo}");
+    }
+
+    public function alternarEntregable(User $actor, Proyecto $proyecto, string $entregableId): void
+    {
+        $entregables = array_values($proyecto->entregables ?? []);
+        $detalle = null;
+
+        foreach ($entregables as $indice => $entregable) {
+            if ($entregable['id'] === $entregableId) {
+                $entregables[$indice]['completado'] = ! $entregable['completado'];
+                $estado = $entregables[$indice]['completado'] ? 'completado' : 'pendiente';
+                $detalle = "Entregable «{$entregable['nombre']}» de {$proyecto->codigo} marcado como {$estado}";
+            }
+        }
+
+        if ($detalle === null) {
+            throw new DomainException('El entregable no existe en este proyecto.');
+        }
+
+        $proyecto->entregables = $entregables;
+        $proyecto->save();
+
+        $this->auditoria->registrar($actor, 'actualizar', 'entregable', $proyecto->id, $detalle);
     }
 
     /**

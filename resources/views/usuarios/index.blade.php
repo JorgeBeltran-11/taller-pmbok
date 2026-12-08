@@ -11,7 +11,10 @@
         <tr>
             <th scope="row">{{ $u->name }}</th><td>{{ $u->email }}</td><td>{{ $u->etiquetaRol() }}</td>
             <td><span class="insignia {{ $u->activo ? 'insignia--verde' : 'insignia--rojo' }}">{{ $u->activo ? 'Activo' : 'Inactivo' }}</span></td>
-            <td><form method="POST" action="{{ route('usuarios.alternar', $u->id) }}">@csrf<button class="btn btn--sec btn--chico" type="submit">{{ $u->activo ? 'Desactivar' : 'Activar' }}</button></form></td>
+            <td class="acciones">
+                <a class="btn btn--sec btn--chico" href="{{ route('usuarios.editar', $u->id) }}">Editar</a>
+                <form method="POST" action="{{ route('usuarios.alternar', $u->id) }}">@csrf<button class="btn btn--sec btn--chico" type="submit">{{ $u->activo ? 'Desactivar' : 'Activar' }}</button></form>
+            </td>
         </tr>
     @endforeach
     </tbody>

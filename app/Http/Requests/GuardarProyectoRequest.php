@@ -44,6 +44,8 @@ class GuardarProyectoRequest extends FormRequest
             'fecha_fin' => ['nullable', 'date', 'after_or_equal:fecha_inicio'],
             'presupuesto' => ['required', 'numeric', 'min:0'],
             'costo_real' => ['nullable', 'numeric', 'min:0'],
+            'avance_planificado' => ['nullable', 'numeric', 'between:0,100'],
+            'avance_real' => ['nullable', 'numeric', 'between:0,100'],
         ];
     }
 
@@ -62,6 +64,8 @@ class GuardarProyectoRequest extends FormRequest
             'presupuesto.numeric' => 'El presupuesto debe ser un número.',
             'presupuesto.min' => 'El presupuesto no puede ser negativo.',
             'costo_real.numeric' => 'El costo real debe ser un número.',
+            'avance_planificado.between' => 'El avance planificado debe estar entre 0 y 100.',
+            'avance_real.between' => 'El avance real debe estar entre 0 y 100.',
         ];
     }
 }

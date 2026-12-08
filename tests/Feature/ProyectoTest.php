@@ -117,7 +117,7 @@ class ProyectoTest extends MongoTestCase
         $this->actingAs($g1)->get('/proyectos')->assertOk()->assertSee('Proyecto mío')->assertDontSee('Proyecto ajeno');
         $this->actingAs($g1)->get("/proyectos/{$mio->id}")->assertOk();
         $this->actingAs($g1)->get("/proyectos/{$ajeno->id}")->assertNotFound();
-        $this->actingAs($g1)->post("/proyectos/{$ajeno->id}/fase/avanzar")->assertNotFound();
+        $this->actingAs($g1)->post("/proyectos/{$ajeno->id}/fase/solicitar")->assertNotFound();
         $this->actingAs($g1)->get('/proyectos/no-existe')->assertNotFound();
     }
 
@@ -152,7 +152,7 @@ class ProyectoTest extends MongoTestCase
 
     public function test_avanza_y_retrocede_de_fase_registrando_auditoria(): void
     {
-        $gerente = $this->usuario();
+        $gerente = $this->usuario(Rol::Superadmin);
         $proyecto = $this->proyecto($gerente);
 
         $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/avanzar")->assertSessionHas('exito');
@@ -165,7 +165,7 @@ class ProyectoTest extends MongoTestCase
 
     public function test_no_se_puede_retroceder_desde_inicio_ni_avanzar_desde_cierre(): void
     {
-        $gerente = $this->usuario();
+        $gerente = $this->usuario(Rol::Superadmin);
         $inicio = $this->proyecto($gerente);
         $cierre = $this->proyecto($gerente, ['fase' => Fase::Cierre]);
 
@@ -177,7 +177,7 @@ class ProyectoTest extends MongoTestCase
 
     public function test_un_proyecto_cerrado_no_cambia_de_fase(): void
     {
-        $gerente = $this->usuario();
+        $gerente = $this->usuario(Rol::Superadmin);
         $proyecto = $this->proyecto($gerente, ['estado' => EstadoProyecto::Cerrado]);
 
         $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/avanzar")->assertSessionHas('error');
@@ -226,5 +226,39 @@ class ProyectoTest extends MongoTestCase
             ->assertSee('Laura Gómez')
             ->assertSee('Dominios de desempeño PMBOK 7')
             ->assertSee('Monitoreo y control');
+    }
+
+    public function test_el_administrador_no_cambia_de_fase_directamente(): void
+    {
+        $gerente = $this->usuario();
+        $proyecto = $this->proyecto($gerente);
+
+        $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/avanzar")->assertForbidden();
+        $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/retroceder")->assertForbidden();
+        $this->assertSame(Fase::Inicio, $proyecto->fresh()->fase);
+    }
+
+    public function test_no_avanza_si_faltan_entregables_de_la_fase_actual(): void
+    {
+        $super = $this->usuario(Rol::Superadmin);
+        $proyecto = $this->proyecto($this->usuario(), ['entregables' => [
+            ['id' => 'e1', 'fase' => 'inicio', 'nombre' => 'Acta', 'completado' => false],
+        ]]);
+
+        $this->actingAs($super)->post("/proyectos/{$proyecto->id}/fase/avanzar")->assertSessionHas('error');
+        $this->assertSame(Fase::Inicio, $proyecto->fresh()->fase);
+    }
+
+    public function test_los_proyectos_nuevos_traen_entregables_por_fase(): void
+    {
+        $super = $this->usuario(Rol::Superadmin);
+        $gerente = $this->usuario();
+
+        $this->actingAs($super)->post('/proyectos', $this->datos($gerente->id));
+
+        $proyecto = Proyecto::query()->where('codigo', 'WEB-01')->first();
+        $this->assertNotNull($proyecto);
+        $this->assertGreaterThanOrEqual(5, count($proyecto->entregables));
+        $this->assertSame('inicio', $proyecto->entregables[0]['fase']);
     }
 }
