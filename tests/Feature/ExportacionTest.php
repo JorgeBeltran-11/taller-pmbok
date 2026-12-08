@@ -80,7 +80,8 @@ class ExportacionTest extends MongoTestCase
 
         $this->assertStringContainsString('\\(con', $pdf);
         $this->assertGreaterThan(1, substr_count($pdf, '/Type /Page /'));
-        $this->assertStringContainsString('Página 2 de', $pdf);
+        // El PDF usa codificación WinAnsi (CP1252): la «á» ocupa un byte (0xE1).
+        $this->assertStringContainsString("P\xE1gina 2 de", $pdf);
     }
 
     public function test_el_xlsx_distingue_numeros_de_texto_y_columnas_largas(): void
