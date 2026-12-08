@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CambioController;
 use App\Http\Controllers\CmiController;
 use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\IndicadorController;
 use App\Http\Controllers\MetricasController;
 use App\Http\Controllers\PanelController;
+use App\Http\Controllers\PlanificacionController;
 use App\Http\Controllers\ProyectoController;
 use App\Http\Controllers\RiesgoController;
 use App\Http\Controllers\SolicitudController;
@@ -27,6 +29,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/panel', PanelController::class)->name('panel');
     Route::get('/cmi', CmiController::class)->name('cmi');
     Route::get('/cmi/exportar', [CmiController::class, 'exportar'])->name('cmi.exportar');
+    Route::get('/cmi/exportar.xlsx', [CmiController::class, 'exportarXlsx'])->name('cmi.exportar_xlsx');
+    Route::get('/cmi/exportar.pdf', [CmiController::class, 'exportarPdf'])->name('cmi.exportar_pdf');
 
     Route::middleware('rol:superadmin')->group(function () {
         Route::get('/proyectos/nuevo', [ProyectoController::class, 'crear'])->name('proyectos.crear');
@@ -49,6 +53,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/solicitudes/{id}/aprobar', [SolicitudController::class, 'aprobar'])->name('solicitudes.aprobar');
         Route::post('/solicitudes/{id}/rechazar', [SolicitudController::class, 'rechazar'])->name('solicitudes.rechazar');
 
+        Route::post('/cambios/{id}/aprobar', [CambioController::class, 'aprobar'])->name('cambios.aprobar');
+        Route::post('/cambios/{id}/rechazar', [CambioController::class, 'rechazar'])->name('cambios.rechazar');
+
         Route::get('/auditoria', AuditoriaController::class)->name('auditoria');
     });
 
@@ -58,6 +65,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/proyectos/{id}/entregables', [ProyectoController::class, 'agregarEntregable'])->name('entregables.guardar');
     Route::post('/proyectos/{id}/entregables/{entregable}/alternar', [ProyectoController::class, 'alternarEntregable'])->name('entregables.alternar');
     Route::put('/proyectos/{id}/dominios', [ProyectoController::class, 'evaluarDominios'])->name('proyectos.dominios');
+
+    Route::get('/proyectos/{id}/planificacion', [PlanificacionController::class, 'mostrar'])->name('planificacion.mostrar');
+    Route::post('/proyectos/{id}/tareas', [PlanificacionController::class, 'agregarTarea'])->name('tareas.guardar');
+    Route::post('/proyectos/{id}/tareas/{tarea}/mover', [PlanificacionController::class, 'moverTarea'])->name('tareas.mover');
+    Route::delete('/proyectos/{id}/tareas/{tarea}', [PlanificacionController::class, 'eliminarTarea'])->name('tareas.eliminar');
+    Route::post('/proyectos/{id}/raci', [PlanificacionController::class, 'agregarRaci'])->name('raci.guardar');
+    Route::delete('/proyectos/{id}/raci/{fila}', [PlanificacionController::class, 'eliminarRaci'])->name('raci.eliminar');
+    Route::post('/proyectos/{id}/cambios', [CambioController::class, 'solicitar'])->name('cambios.guardar');
 
     Route::post('/proyectos/{id}/riesgos', [RiesgoController::class, 'guardar'])->name('riesgos.guardar');
     Route::post('/proyectos/{id}/riesgos/{riesgo}/alternar', [RiesgoController::class, 'alternar'])->name('riesgos.alternar');

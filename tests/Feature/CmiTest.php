@@ -148,7 +148,8 @@ class CmiTest extends MongoTestCase
         $this->actingAs($this->usuario())->get('/cmi')
             ->assertOk()
             ->assertSee('Exportar a Excel')
-            ->assertSee('Imprimir o guardar en PDF')
+            ->assertSee('Exportar a PDF')
+            ->assertSee('Imprimir')
             ->assertSee('grafica-cmi', false);
     }
 }

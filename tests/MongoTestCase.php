@@ -7,6 +7,7 @@ use App\Enums\Fase;
 use App\Enums\Rol;
 use App\Models\Auditoria;
 use App\Models\Proyecto;
+use App\Models\SolicitudCambio;
 use App\Models\SolicitudFase;
 use App\Models\User;
 
@@ -23,6 +24,7 @@ abstract class MongoTestCase extends TestCase
         Proyecto::query()->delete();
         Auditoria::query()->delete();
         SolicitudFase::query()->delete();
+        SolicitudCambio::query()->delete();
     }
 
     protected function usuario(Rol $rol = Rol::Administrador, array $atributos = []): User

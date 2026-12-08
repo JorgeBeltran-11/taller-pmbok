@@ -7,8 +7,10 @@
         <p class="sub">Cumplimiento de los indicadores desde las cuatro perspectivas del CMI.</p>
     </div>
     <div class="acciones sin-imprimir">
-        <a class="btn btn--sec" href="{{ route('cmi.exportar') }}">Exportar a Excel (CSV)</a>
-        <button class="btn btn--sec" type="button" onclick="window.print()">Imprimir o guardar en PDF</button>
+        <a class="btn btn--sec" href="{{ route('cmi.exportar_xlsx') }}">Exportar a Excel (.xlsx)</a>
+        <a class="btn btn--sec" href="{{ route('cmi.exportar_pdf') }}">Exportar a PDF</a>
+        <a class="btn btn--sec" href="{{ route('cmi.exportar') }}">CSV</a>
+        <button class="btn btn--sec" type="button" onclick="window.print()">Imprimir</button>
     </div>
 </div>
 <div class="rejilla">

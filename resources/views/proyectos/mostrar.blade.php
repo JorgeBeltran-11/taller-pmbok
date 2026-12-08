@@ -6,12 +6,13 @@
         <h1>{{ $proyecto->codigo }} · {{ $proyecto->nombre }}</h1>
         <p class="sub">Gerente: {{ $gerente?->name ?? '—' }} · Estado: {{ $proyecto->estado->etiqueta() }}</p>
     </div>
-    @if(auth()->user()->esSuperadmin())
     <div class="acciones">
+        <a class="btn" href="{{ route('planificacion.mostrar', $proyecto->id) }}">Tablero, cronograma y RACI</a>
+        @if(auth()->user()->esSuperadmin())
         <a class="btn btn--sec" href="{{ route('proyectos.editar', $proyecto->id) }}">Editar</a>
         <form method="POST" action="{{ route('proyectos.eliminar', $proyecto->id) }}" onsubmit="return confirm('¿Eliminar este proyecto?')">@csrf @method('DELETE')<button class="btn btn--peligro" type="submit">Eliminar</button></form>
+        @endif
     </div>
-    @endif
 </div>
 
 @if($proyecto->estaArchivado())
@@ -91,6 +92,8 @@
         <p><button class="btn" type="submit">Agregar entregable</button></p>
     </form>
 </section>
+
+@include('proyectos._cambios')
 
 <section class="tarjeta" aria-labelledby="t-rie">
     <h2 id="t-rie">Registro de riesgos</h2>
