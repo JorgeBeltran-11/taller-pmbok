@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Fase;
 use App\Enums\Rol;
+use App\Models\Auditoria;
 use App\Models\Proyecto;
 use App\Models\User;
 use App\Services\CmiService;
@@ -55,6 +56,7 @@ class DatabaseSeeder extends Seeder
         $usuario = User::query()->where('email', $correo)->first();
         if ($usuario !== null) {
             $usuario->update(['name' => $nombre]);
+            Auditoria::query()->where('usuario_id', $usuario->id)->update(['usuario_nombre' => $nombre]);
 
             return $usuario;
         }
