@@ -64,6 +64,18 @@
             @error('costo_real')<p class="error">{{ $message }}</p>@enderror
         </div>
     </div>
+    <div class="cols">
+        <div>
+            <label for="avance_planificado">Avance planificado a hoy (%)</label>
+            <input id="avance_planificado" name="avance_planificado" type="number" step="0.1" min="0" max="100" value="{{ old('avance_planificado', $proyecto?->avance_planificado ?? 0) }}">
+            @error('avance_planificado')<p class="error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="avance_real">Avance real a hoy (%)</label>
+            <input id="avance_real" name="avance_real" type="number" step="0.1" min="0" max="100" value="{{ old('avance_real', $proyecto?->avance_real ?? 0) }}">
+            @error('avance_real')<p class="error">{{ $message }}</p>@enderror
+        </div>
+    </div>
     <p class="acciones" style="margin-top:1rem"><button class="btn" type="submit">Guardar</button><a class="btn btn--sec" href="{{ route('proyectos.index') }}">Cancelar</a></p>
 </form>
 @endsection

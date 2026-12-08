@@ -51,6 +51,27 @@ class UsuarioService
         return $usuario;
     }
 
+    /**
+     * @param  array{name: string, rol: string, password?: string|null}  $datos
+     */
+    public function actualizar(User $actor, User $usuario, array $datos): User
+    {
+        if ($actor->id === $usuario->id && $datos['rol'] !== $usuario->rol) {
+            throw new DomainException('No puedes cambiar tu propio rol.');
+        }
+
+        $usuario->name = $datos['name'];
+        $usuario->rol = $datos['rol'];
+        if (! empty($datos['password'])) {
+            $usuario->password = $datos['password'];
+        }
+        $usuario->save();
+
+        $this->auditoria->registrar($actor, 'actualizar', 'usuario', $usuario->id, "Se actualizaron los datos del usuario {$usuario->email}");
+
+        return $usuario;
+    }
+
     public function alternarActivo(User $actor, User $usuario): User
     {
         if ($actor->id === $usuario->id) {

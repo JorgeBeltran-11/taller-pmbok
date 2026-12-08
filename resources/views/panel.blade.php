@@ -8,6 +8,9 @@
     <div class="kpi"><b>{{ $resumen['total'] }}</b><span>Proyectos</span></div>
     <div class="kpi"><b>{{ $resumen['activos'] }}</b><span>Activos</span></div>
     <div class="kpi"><b>${{ number_format($resumen['presupuesto'], 0, ',', '.') }}</b><span>Presupuesto total</span></div>
+    @if($solicitudesPendientes !== null)
+    <div class="kpi"><b>{{ $solicitudesPendientes }}</b><span><a href="{{ route('solicitudes.index') }}">Solicitudes pendientes</a></span></div>
+    @endif
     <div class="kpi"><b>${{ number_format($resumen['costo'], 0, ',', '.') }}</b><span>Costo real acumulado</span></div>
 </div>
 

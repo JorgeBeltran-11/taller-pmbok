@@ -4,12 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Enums\DominioDesempeno;
 use App\Enums\EstadoProyecto;
+use App\Enums\Fase;
 use App\Enums\Perspectiva;
 use App\Http\Requests\EvaluarDominiosRequest;
+use App\Http\Requests\GuardarEntregableRequest;
 use App\Http\Requests\GuardarProyectoRequest;
 use App\Models\User;
 use App\Services\CmiService;
+use App\Services\EvmService;
 use App\Services\ProyectoService;
+use App\Services\SolicitudFaseService;
 use App\Services\UsuarioService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +26,8 @@ class ProyectoController extends Controller
         private readonly ProyectoService $proyectos,
         private readonly UsuarioService $usuarios,
         private readonly CmiService $cmi,
+        private readonly EvmService $evm,
+        private readonly SolicitudFaseService $solicitudes,
     ) {}
 
     private function actor(Request $request): User
@@ -67,6 +73,9 @@ class ProyectoController extends Controller
             'dominios' => DominioDesempeno::cases(),
             'perspectivas' => Perspectiva::cases(),
             'indicadores' => $this->cmi->indicadoresDe($proyecto),
+            'evm' => $this->evm->calcular((float) $proyecto->presupuesto, (float) $proyecto->avance_planificado, (float) $proyecto->avance_real, (float) $proyecto->costo_real),
+            'solicitudPendiente' => $this->solicitudes->pendienteDe($proyecto),
+            'fases' => Fase::cases(),
         ]);
     }
 
@@ -125,6 +134,43 @@ class ProyectoController extends Controller
         }
 
         return back()->with('exito', 'La fase del proyecto se actualizó.');
+    }
+
+    public function solicitarCambioFase(Request $request, string $id): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $proyecto = $this->proyectos->encontrarVisible($actor, $id);
+
+        try {
+            $this->solicitudes->solicitar($actor, $proyecto);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('exito', 'Solicitud enviada al Superadmin para su aprobación.');
+    }
+
+    public function agregarEntregable(GuardarEntregableRequest $request, string $id): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $proyecto = $this->proyectos->encontrarVisible($actor, $id);
+        $this->proyectos->agregarEntregable($actor, $proyecto, $request->string('fase')->toString(), $request->string('nombre')->toString());
+
+        return back()->with('exito', 'Entregable agregado.');
+    }
+
+    public function alternarEntregable(Request $request, string $id, string $entregable): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $proyecto = $this->proyectos->encontrarVisible($actor, $id);
+
+        try {
+            $this->proyectos->alternarEntregable($actor, $proyecto, $entregable);
+        } catch (DomainException) {
+            abort(404);
+        }
+
+        return back()->with('exito', 'Entregable actualizado.');
     }
 
     public function evaluarDominios(EvaluarDominiosRequest $request, string $id): RedirectResponse

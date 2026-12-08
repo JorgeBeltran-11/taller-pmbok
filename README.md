@@ -105,3 +105,12 @@ Tras `docker compose up` el sitio queda en http://localhost:8000 con datos de de
 | Gerente | `gerente@pmbok.test` | Administrador: solo sus proyectos |
 
 Contraseña de ambos: `Pmbok2026!`. Funciones: proyectos, fases PMBOK, dominios de desempeño, cuadro de mando integral, usuarios y auditoría. Pruebas: `docker compose exec app php artisan test`.
+
+### Observabilidad (spec 004)
+
+| Servicio | Dirección |
+|---|---|
+| Sitio | http://localhost:8000 |
+| Métricas del sitio (Prometheus) | http://localhost:8000/metrics |
+| Prometheus | http://localhost:9090 |
+| Grafana (panel «PMBOK · Gestor de proyectos») | http://localhost:3000 (usuario `admin`, contraseña `admin`) |
