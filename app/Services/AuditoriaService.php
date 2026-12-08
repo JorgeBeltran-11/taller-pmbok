@@ -11,8 +11,8 @@ class AuditoriaService
     public function registrar(?User $actor, string $accion, string $entidad, ?string $entidadId, string $detalle): void
     {
         Auditoria::create([
-            'usuario_id' => $actor?->id ?? '',
-            'usuario_nombre' => $actor?->name ?? 'Sistema',
+            'usuario_id' => $actor === null ? '' : $actor->id,
+            'usuario_nombre' => $actor === null ? 'Sistema' : $actor->name,
             'accion' => $accion,
             'entidad' => $entidad,
             'entidad_id' => $entidadId,
