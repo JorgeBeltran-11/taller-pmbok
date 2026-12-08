@@ -19,12 +19,16 @@ class DatabaseSeeder extends Seeder
      * Datos de demostración: 1 superadmin, 3 gerentes y 5 proyectos con distinta fase y salud.
      * Se puede ejecutar varias veces sin duplicar nada.
      */
+    /** @var list<User> Equipo de demostración; el orden rota quién figura como autor en la auditoría. */
+    private array $equipo = [];
+
     public function run(): void
     {
         $super = $this->usuario('Jorge Beltran', 'superadmin@pmbok.test', Rol::Superadmin);
         $julio = $this->usuario('Julio Maldonado', 'julio@pmbok.test', Rol::Administrador, 'gerente@pmbok.test');
         $david = $this->usuario('David Leon', 'david@pmbok.test', Rol::Administrador, 'ana@pmbok.test');
         $leonardo = $this->usuario('Leonardo Mendieta', 'leonardo@pmbok.test', Rol::Administrador);
+        $this->equipo = [$julio, $david, $leonardo, $super];
 
         // Salud verde: va mejor de lo planificado.
         $this->proyecto($super, 'PRJ-001', 'Portal de matrículas', $julio, Fase::Ejecucion, EstadoProyecto::Activo, 45000, 20000, 50, 54, [
@@ -62,6 +66,27 @@ class DatabaseSeeder extends Seeder
             ['procesos', 'Hitos cumplidos', 8, 8, 'uds'],
             ['aprendizaje', 'Lecciones aprendidas registradas', 5, 6, 'uds'],
         ], []);
+
+        $this->repartirAuditoria($this->equipo);
+    }
+
+    /**
+     * Las bases ya sembradas tienen todo el historial a nombre del Superadmin: se reparte entre el equipo.
+     * Solo actúa si un único usuario figura como autor de los registros de indicadores y riesgos.
+     *
+     * @param  list<User>  $equipo
+     */
+    private function repartirAuditoria(array $equipo): void
+    {
+        $registros = Auditoria::query()->where('accion', 'crear')->whereIn('entidad', ['indicador', 'riesgo'])->orderBy('created_at')->orderBy('_id')->get();
+        if ($registros->pluck('usuario_id')->unique()->count() !== 1) {
+            return;
+        }
+
+        foreach ($registros->values() as $posicion => $registro) {
+            $usuario = $equipo[$posicion % count($equipo)];
+            $registro->update(['usuario_id' => $usuario->id, 'usuario_nombre' => $usuario->name]);
+        }
     }
 
     /**
@@ -104,6 +129,7 @@ class DatabaseSeeder extends Seeder
     private function proyecto(User $actor, string $codigo, string $nombre, User $gerente, Fase $fase, EstadoProyecto $estado, float $presupuesto, float $costo, float $avancePlan, float $avanceReal, array $indicadores, array $riesgos): void
     {
         $cerrado = $estado === EstadoProyecto::Cerrado;
+        $equipo = $this->equipo;
 
         $existente = Proyecto::query()->where('codigo', $codigo)->first();
         if ($existente !== null) {
@@ -137,13 +163,13 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $cmi = app(CmiService::class);
-        foreach ($indicadores as [$perspectiva, $indicador, $meta, $actual, $unidad]) {
-            $cmi->agregar($actor, $proyecto, ['perspectiva' => $perspectiva, 'nombre' => $indicador, 'meta' => $meta, 'actual' => $actual, 'unidad' => $unidad]);
+        foreach ($indicadores as $posicion => [$perspectiva, $indicador, $meta, $actual, $unidad]) {
+            $cmi->agregar($equipo[$posicion % count($equipo)], $proyecto, ['perspectiva' => $perspectiva, 'nombre' => $indicador, 'meta' => $meta, 'actual' => $actual, 'unidad' => $unidad]);
         }
 
         $servicioRiesgos = app(RiesgoService::class);
-        foreach ($riesgos as [$descripcion, $probabilidad, $impacto, $respuesta, $responsable]) {
-            $servicioRiesgos->agregar($actor, $proyecto, [
+        foreach ($riesgos as $posicion => [$descripcion, $probabilidad, $impacto, $respuesta, $responsable]) {
+            $servicioRiesgos->agregar($equipo[($posicion + 1) % count($equipo)], $proyecto, [
                 'descripcion' => $descripcion, 'probabilidad' => $probabilidad, 'impacto' => $impacto,
                 'respuesta' => $respuesta, 'responsable' => $responsable,
             ]);
