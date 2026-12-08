@@ -52,7 +52,7 @@ class XlsxService
 
         foreach ($filas as $numero => $fila) {
             $xml .= '<row r="'.($numero + 1).'">';
-            foreach (array_values($fila) as $columna => $valor) {
+            foreach ($fila as $columna => $valor) {
                 $ref = $this->columna($columna).($numero + 1);
                 $estilo = $numero === 0 ? ' s="1"' : '';
                 if (is_int($valor) || is_float($valor)) {
