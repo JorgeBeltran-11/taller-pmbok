@@ -16,9 +16,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $super = $this->usuario('Paola Mendoza (PMO)', 'superadmin@pmbok.test', Rol::Superadmin);
-        $gerente = $this->usuario('Carlos Ruiz', 'gerente@pmbok.test', Rol::Administrador);
-        $otro = $this->usuario('Ana Torres', 'ana@pmbok.test', Rol::Administrador);
+        $super = $this->usuario('Jorge Beltran', 'superadmin@pmbok.test', Rol::Superadmin);
+        $gerente = $this->usuario('Jorge Beltran (Administrador)', 'gerente@pmbok.test', Rol::Administrador);
+        $otro = $this->usuario('Jorge Beltran (Administrador 2)', 'ana@pmbok.test', Rol::Administrador);
 
         $this->proyecto('PRJ-001', 'Portal de matrículas', $gerente, Fase::Ejecucion, 45000, 21000, [
             ['financiera', 'Desviación de costo', 100, 92, '%'],
@@ -37,6 +37,8 @@ class DatabaseSeeder extends Seeder
     {
         $usuario = User::query()->where('email', $correo)->first();
         if ($usuario !== null) {
+            $usuario->update(['name' => $nombre]);
+
             return $usuario;
         }
 
