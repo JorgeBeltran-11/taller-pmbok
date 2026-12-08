@@ -66,4 +66,14 @@ class AutenticacionTest extends MongoTestCase
 
         $this->assertGuest();
     }
+
+    public function test_credenciales_invalidas_muestran_resumen_de_errores_accesible(): void
+    {
+        $this->from('/ingresar')->post('/ingresar', ['email' => 'nadie@pmbok.test', 'password' => 'incorrecta'])
+            ->assertRedirect('/ingresar');
+
+        $this->get('/ingresar')
+            ->assertSee('role="alert"', false)
+            ->assertSee('id="contenido" tabindex="-1"', false);
+    }
 }

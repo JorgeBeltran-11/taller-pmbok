@@ -115,6 +115,10 @@ Contraseña de ambos: `Pmbok2026!`. Funciones: proyectos, fases PMBOK, dominios 
 | Prometheus | http://localhost:9090 |
 | Grafana (panel «PMBOK · Gestor de proyectos») | http://localhost:3000 (usuario `admin`, contraseña `admin`) |
 
+## Estilos y accesibilidad (spec 006)
+- Estilos con **Tailwind CSS 4** (`resources/css/app.css`), compilados a `public/css/app.css`.
+- Revisión **WCAG 2.2 AA** documentada en [`docs/accesibilidad.md`](docs/accesibilidad.md).
+
 ## Arquitectura
 
 ```mermaid

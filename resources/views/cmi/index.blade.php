@@ -40,7 +40,7 @@
                 <td>{{ $i['nombre'] }}</td>
                 <td>{{ $i['meta'] }} {{ $i['unidad'] }}</td>
                 <td>{{ $i['actual'] }} {{ $i['unidad'] }}</td>
-                <td><span class="insignia insignia--{{ $i['semaforo'] }}">{{ $i['cumplimiento'] }} %</span></td>
+                <td><span class="insignia insignia--{{ $i['semaforo'] }}">{{ $i['cumplimiento'] }} %<span class="sr-only"> (semáforo {{ $i['semaforo'] }})</span></span></td>
             </tr>
         @endforeach
         </tbody>

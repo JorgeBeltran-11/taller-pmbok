@@ -31,9 +31,15 @@
         @endauth
     </div>
 </header>
-<main id="contenido">
+<main id="contenido" tabindex="-1">
     @if(session('exito'))<p class="aviso aviso--ok" role="status">{{ session('exito') }}</p>@endif
     @if(session('error'))<p class="aviso aviso--error" role="alert">{{ session('error') }}</p>@endif
+    @if($errors->any())
+    <div class="aviso aviso--error" role="alert" aria-labelledby="resumen-errores">
+        <p id="resumen-errores"><strong>Hay {{ $errors->count() }} {{ $errors->count() === 1 ? 'error' : 'errores' }} en el formulario:</strong></p>
+        <ul>@foreach($errors->all() as $mensaje)<li>{{ $mensaje }}</li>@endforeach</ul>
+    </div>
+    @endif
     @yield('contenido')
 </main>
 <footer class="pie">Gestor de proyectos de software · PMBOK 7 · <a href="{{ route('estado') }}">Estado del sistema</a></footer>
