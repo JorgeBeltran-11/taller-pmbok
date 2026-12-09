@@ -71,9 +71,10 @@ class SolicitudFaseService
         return $solicitud;
     }
 
-    public function aprobar(User $actor, SolicitudFase $solicitud, string $comentario = ''): SolicitudFase
+    public function aprobar(User $actor, SolicitudFase $solicitud, string $comentario): SolicitudFase
     {
         $this->exigirPendiente($solicitud);
+        $comentario = $this->exigirComentario($comentario);
 
         $proyecto = Proyecto::find($solicitud->proyecto_id);
         if ($proyecto === null || $proyecto->fase !== $solicitud->fase_origen) {
@@ -96,6 +97,7 @@ class SolicitudFaseService
     public function rechazar(User $actor, SolicitudFase $solicitud, string $comentario): SolicitudFase
     {
         $this->exigirPendiente($solicitud);
+        $comentario = $this->exigirComentario($comentario);
 
         $solicitud->estado = EstadoSolicitud::Rechazada;
         $solicitud->comentario = $comentario;
@@ -106,6 +108,21 @@ class SolicitudFaseService
         $this->auditoria->registrar($actor, 'actualizar', 'solicitud', $solicitud->id, "Solicitud rechazada en {$solicitud->proyecto_codigo}");
 
         return $solicitud;
+    }
+
+    /**
+     * La aprobación y el rechazo siempre registran un comentario (spec 003).
+     *
+     * @throws DomainException
+     */
+    private function exigirComentario(string $comentario): string
+    {
+        $comentario = trim($comentario);
+        if ($comentario === '') {
+            throw new DomainException('Escribe un comentario para registrar la decisión.');
+        }
+
+        return $comentario;
     }
 
     private function exigirPendiente(SolicitudFase $solicitud): void

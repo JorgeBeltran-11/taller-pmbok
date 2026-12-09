@@ -158,7 +158,7 @@ class ProyectoTest extends MongoTestCase
         $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/avanzar")->assertSessionHas('exito');
         $this->assertSame(Fase::Planificacion, $proyecto->fresh()->fase);
 
-        $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/retroceder")->assertSessionHas('exito');
+        $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/retroceder", ['comentario' => 'Corrección de fase'])->assertSessionHas('exito');
         $this->assertSame(Fase::Inicio, $proyecto->fresh()->fase);
         $this->assertSame(2, Auditoria::query()->count());
     }
@@ -169,7 +169,7 @@ class ProyectoTest extends MongoTestCase
         $inicio = $this->proyecto($gerente);
         $cierre = $this->proyecto($gerente, ['fase' => Fase::Cierre]);
 
-        $this->actingAs($gerente)->post("/proyectos/{$inicio->id}/fase/retroceder")->assertSessionHas('error');
+        $this->actingAs($gerente)->post("/proyectos/{$inicio->id}/fase/retroceder", ['comentario' => 'Corrección de fase'])->assertSessionHas('error');
         $this->actingAs($gerente)->post("/proyectos/{$cierre->id}/fase/avanzar")->assertSessionHas('error');
         $this->assertSame(Fase::Inicio, $inicio->fresh()->fase);
         $this->assertSame(Fase::Cierre, $cierre->fresh()->fase);
@@ -181,7 +181,7 @@ class ProyectoTest extends MongoTestCase
         $proyecto = $this->proyecto($gerente, ['estado' => EstadoProyecto::Cerrado]);
 
         $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/avanzar")->assertSessionHas('error');
-        $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/retroceder")->assertSessionHas('error');
+        $this->actingAs($gerente)->post("/proyectos/{$proyecto->id}/fase/retroceder", ['comentario' => 'Corrección de fase'])->assertSessionHas('error');
         $this->assertSame(Fase::Inicio, $proyecto->fresh()->fase);
     }
 

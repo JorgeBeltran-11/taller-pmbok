@@ -19,15 +19,28 @@ class ProyectoService
 
     /**
      * Proyectos que el usuario puede ver: todos para el Superadmin, solo los suyos para el resto.
+     * Acepta filtros opcionales y combinables por fase, estado y gerente (spec 003); el filtro
+     * de gerente solo se aplica al Superadmin, porque un administrador nunca ve proyectos ajenos.
      *
+     * @param  array{fase?: string, estado?: string, gerente?: string}  $filtros
      * @return Collection<int, Proyecto>
      */
-    public function visiblesPara(User $usuario): Collection
+    public function visiblesPara(User $usuario, array $filtros = []): Collection
     {
         $consulta = Proyecto::query()->orderBy('created_at', 'desc');
 
         if (! $usuario->esSuperadmin()) {
             $consulta->where('gerente_id', $usuario->id);
+        } elseif (isset($filtros['gerente'])) {
+            $consulta->where('gerente_id', $filtros['gerente']);
+        }
+
+        if (isset($filtros['fase'])) {
+            $consulta->where('fase', $filtros['fase']);
+        }
+
+        if (isset($filtros['estado'])) {
+            $consulta->where('estado', $filtros['estado']);
         }
 
         return $consulta->get();
@@ -148,8 +161,18 @@ class ProyectoService
         return $this->cambiarFase($actor, $proyecto, $this->verificarPuedeAvanzar($proyecto));
     }
 
-    public function retrocederFase(User $actor, Proyecto $proyecto): Proyecto
+    /**
+     * Devuelve el proyecto a la fase anterior. La justificación es obligatoria y queda en la auditoría (spec 003).
+     *
+     * @throws DomainException
+     */
+    public function retrocederFase(User $actor, Proyecto $proyecto, string $justificacion): Proyecto
     {
+        $justificacion = trim($justificacion);
+        if ($justificacion === '') {
+            throw new DomainException('Para retroceder de fase hace falta una justificación.');
+        }
+
         if ($proyecto->estado === EstadoProyecto::Cerrado) {
             throw new DomainException('El proyecto está cerrado y no admite cambios de fase.');
         }
@@ -159,16 +182,21 @@ class ProyectoService
             throw new DomainException('El proyecto ya está en la primera fase (Inicio).');
         }
 
-        return $this->cambiarFase($actor, $proyecto, $anterior);
+        return $this->cambiarFase($actor, $proyecto, $anterior, $justificacion);
     }
 
-    private function cambiarFase(User $actor, Proyecto $proyecto, Fase $destino): Proyecto
+    private function cambiarFase(User $actor, Proyecto $proyecto, Fase $destino, string $motivo = ''): Proyecto
     {
         $origen = $proyecto->fase;
         $proyecto->fase = $destino;
         $proyecto->save();
 
-        $this->auditoria->registrar($actor, 'actualizar', 'proyecto', $proyecto->id, "Proyecto {$proyecto->codigo}: fase {$origen->etiqueta()} → {$destino->etiqueta()}");
+        $detalle = "Proyecto {$proyecto->codigo}: fase {$origen->etiqueta()} → {$destino->etiqueta()}";
+        if ($motivo !== '') {
+            $detalle .= ". Motivo: {$motivo}";
+        }
+
+        $this->auditoria->registrar($actor, 'actualizar', 'proyecto', $proyecto->id, $detalle);
 
         return $proyecto;
     }

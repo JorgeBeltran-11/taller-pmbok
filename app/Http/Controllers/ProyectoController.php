@@ -7,7 +7,9 @@ use App\Enums\EstadoProyecto;
 use App\Enums\Fase;
 use App\Enums\Perspectiva;
 use App\Exceptions\ProyectoArchivadoException;
+use App\Http\Requests\ComentarioFaseRequest;
 use App\Http\Requests\EvaluarDominiosRequest;
+use App\Http\Requests\FiltrarProyectosRequest;
 use App\Http\Requests\GuardarEntregableRequest;
 use App\Http\Requests\GuardarProyectoRequest;
 use App\Models\User;
@@ -43,10 +45,17 @@ class ProyectoController extends Controller
         return $usuario;
     }
 
-    public function index(Request $request): View
+    public function index(FiltrarProyectosRequest $request): View
     {
+        $actor = $this->actor($request);
+        $filtros = $request->filtros();
+
         return view('proyectos.index', [
-            'proyectos' => $this->proyectos->visiblesPara($this->actor($request)),
+            'proyectos' => $this->proyectos->visiblesPara($actor, $filtros),
+            'filtros' => $filtros,
+            'fases' => Fase::cases(),
+            'estados' => EstadoProyecto::cases(),
+            'gerentes' => $actor->esSuperadmin() ? $this->usuarios->gerentesDisponibles() : collect(),
         ]);
     }
 
@@ -119,24 +128,25 @@ class ProyectoController extends Controller
 
     public function avanzar(Request $request, string $id): RedirectResponse
     {
-        return $this->cambiarFase($request, $id, true);
+        return $this->cambiarFase($request, $id, null);
     }
 
-    public function retroceder(Request $request, string $id): RedirectResponse
+    public function retroceder(ComentarioFaseRequest $request, string $id): RedirectResponse
     {
-        return $this->cambiarFase($request, $id, false);
+        return $this->cambiarFase($request, $id, $request->comentario());
     }
 
-    private function cambiarFase(Request $request, string $id, bool $avanzar): RedirectResponse
+    /** Con justificación retrocede; sin ella (null) avanza. */
+    private function cambiarFase(Request $request, string $id, ?string $justificacion): RedirectResponse
     {
         $actor = $this->actor($request);
         $proyecto = $this->proyectos->encontrarVisible($actor, $id);
 
         try {
-            if ($avanzar) {
+            if ($justificacion === null) {
                 $this->proyectos->avanzarFase($actor, $proyecto);
             } else {
-                $this->proyectos->retrocederFase($actor, $proyecto);
+                $this->proyectos->retrocederFase($actor, $proyecto, $justificacion);
             }
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());

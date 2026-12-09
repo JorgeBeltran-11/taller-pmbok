@@ -28,7 +28,14 @@
     </ol>
     @if(auth()->user()->esSuperadmin())
     <div class="acciones">
-        <form method="POST" action="{{ route('proyectos.retroceder', $proyecto->id) }}">@csrf<button class="btn btn--sec" type="submit">← Fase anterior</button></form>
+        @if($proyecto->fase->anterior() !== null)
+        <form method="POST" action="{{ route('proyectos.retroceder', $proyecto->id) }}" class="acciones">
+            @csrf
+            <label class="salto" for="justificacion-retroceso">Justificación del retroceso</label>
+            <input id="justificacion-retroceso" name="comentario" required minlength="3" maxlength="300" placeholder="Justificación del retroceso (obligatoria)" style="width:16rem">
+            <button class="btn btn--sec" type="submit">← Fase anterior</button>
+        </form>
+        @endif
         <form method="POST" action="{{ route('proyectos.avanzar', $proyecto->id) }}">@csrf<button class="btn" type="submit">Avanzar de fase →</button></form>
     </div>
     @elseif($solicitudPendiente)

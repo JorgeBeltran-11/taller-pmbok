@@ -56,11 +56,11 @@ class SolicitudFaseTest extends MongoTestCase
         $solicitud = SolicitudFase::query()->firstOrFail();
 
         $this->actingAs($super)->get('/solicitudes')->assertOk()->assertSee($proyecto->codigo);
-        $this->actingAs($super)->post("/solicitudes/{$solicitud->id}/aprobar")->assertSessionHas('exito');
+        $this->actingAs($super)->post("/solicitudes/{$solicitud->id}/aprobar", ['comentario' => 'Entregables revisados'])->assertSessionHas('exito');
 
         $this->assertSame(Fase::Planificacion, $proyecto->fresh()->fase);
         $this->assertSame(EstadoSolicitud::Aprobada, $solicitud->fresh()->estado);
-        $this->actingAs($super)->post("/solicitudes/{$solicitud->id}/aprobar")->assertSessionHas('error');
+        $this->actingAs($super)->post("/solicitudes/{$solicitud->id}/aprobar", ['comentario' => 'Entregables revisados'])->assertSessionHas('error');
     }
 
     public function test_el_superadmin_rechaza_con_un_motivo(): void
@@ -77,7 +77,7 @@ class SolicitudFaseTest extends MongoTestCase
         $this->assertSame(EstadoSolicitud::Rechazada, $solicitud->fresh()->estado);
         $this->assertSame(Fase::Inicio, $proyecto->fresh()->fase);
         $this->actingAs($super)->get('/solicitudes')->assertSee('Falta el acta firmada');
-        $this->actingAs($super)->post("/solicitudes/{$solicitud->id}/rechazar")->assertSessionHas('error');
+        $this->actingAs($super)->post("/solicitudes/{$solicitud->id}/rechazar", ['comentario' => 'Otro motivo'])->assertSessionHas('error');
     }
 
     public function test_no_aprueba_si_el_proyecto_ya_cambio_de_fase(): void
@@ -89,7 +89,7 @@ class SolicitudFaseTest extends MongoTestCase
         $solicitud = SolicitudFase::query()->firstOrFail();
         $this->actingAs($super)->post("/proyectos/{$proyecto->id}/fase/avanzar");
 
-        $this->actingAs($super)->post("/solicitudes/{$solicitud->id}/aprobar")->assertSessionHas('error');
+        $this->actingAs($super)->post("/solicitudes/{$solicitud->id}/aprobar", ['comentario' => 'Entregables revisados'])->assertSessionHas('error');
         $this->assertSame(EstadoSolicitud::Pendiente, $solicitud->fresh()->estado);
     }
 
