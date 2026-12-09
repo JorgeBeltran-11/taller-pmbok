@@ -11,12 +11,14 @@
             <span><strong>{{ $s->proyecto_codigo }}</strong>: {{ $s->fase_origen->etiqueta() }} → {{ $s->fase_destino->etiqueta() }} · pedido por {{ $s->solicitante_nombre }}</span>
             <form method="POST" action="{{ route('solicitudes.aprobar', $s->id) }}" class="acciones">
                 @csrf
-                <input name="comentario" aria-label="Comentario de la aprobación" placeholder="Comentario (opcional)" style="width:14rem">
+                <label class="salto" for="aprobar-{{ $s->id }}">Comentario de la aprobación</label>
+                <input id="aprobar-{{ $s->id }}" name="comentario" required minlength="3" maxlength="300" placeholder="Comentario (obligatorio)" style="width:14rem">
                 <button class="btn btn--chico" type="submit">Aprobar</button>
             </form>
             <form method="POST" action="{{ route('solicitudes.rechazar', $s->id) }}" class="acciones">
                 @csrf
-                <input name="comentario" aria-label="Motivo del rechazo" placeholder="Motivo (opcional)" style="width:14rem">
+                <label class="salto" for="rechazar-{{ $s->id }}">Motivo del rechazo</label>
+                <input id="rechazar-{{ $s->id }}" name="comentario" required minlength="3" maxlength="300" placeholder="Motivo (obligatorio)" style="width:14rem">
                 <button class="btn btn--peligro btn--chico" type="submit">Rechazar</button>
             </form>
         </div>
