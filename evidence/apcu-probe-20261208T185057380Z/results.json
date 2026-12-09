@@ -1,0 +1,77 @@
+﻿{
+    "schema_version":  1,
+    "run":  "6896e4cd1bdd439e8144dd583dff2b7a",
+    "started_at_utc":  "2026-12-08T18:50:57.3846040Z",
+    "image_id":  "sha256:ab46026efa545838ea7156bac465053a068aee7a1c058dd01176727dfd50c0aa",
+    "preflight":  {
+                      "app_status":  "running",
+                      "app_health":  "healthy",
+                      "image_id":  "sha256:ab46026efa545838ea7156bac465053a068aee7a1c058dd01176727dfd50c0aa",
+                      "image_tags":  "[\"taller-pmbok-app:latest\"]",
+                      "php_version":  "8.3.37",
+                      "apcu_version":  "5.1.28",
+                      "apc_enabled":  "On =\u003e On",
+                      "apc_shm_size_effective":  "32M =\u003e 32M",
+                      "apc_enable_cli":  "Off =\u003e Off",
+                      "fpm_pool_static":  true,
+                      "fpm_max_children":  6,
+                      "live_pool_workers":  6,
+                      "cgi_fcgi_path":  "/usr/bin/cgi-fcgi"
+                  },
+    "probe":  {
+                  "name":  "apcu-probe",
+                  "image_id":  "sha256:ab46026efa545838ea7156bac465053a068aee7a1c058dd01176727dfd50c0aa",
+                  "network_mode":  "none",
+                  "mounts":  0,
+                  "port_bindings":  {
+
+                                    }
+              },
+    "baseline_before_workers":  null,
+    "worker_test":  {
+                        "passed":  false,
+                        "responses":  [
+
+                                      ],
+                        "error":  null
+                    },
+    "pressure":  {
+                     "status":  "not-run",
+                     "baseline":  null,
+                     "batches":  [
+
+                                 ],
+                     "stop_reason":  null,
+                     "final_before_cleanup":  null,
+                     "after_cleanup":  null
+                 },
+    "cleanup":  {
+                    "keys":  null,
+                    "temp_file_removed":  false,
+                    "container_removed":  true
+                },
+    "original_services_after":  [
+                                    {
+                                        "name":  "taller-pmbok-app-1",
+                                        "status":  "running",
+                                        "health":  "healthy",
+                                        "image_id":  "sha256:ab46026efa545838ea7156bac465053a068aee7a1c058dd01176727dfd50c0aa"
+                                    },
+                                    {
+                                        "name":  "taller-pmbok-nginx-1",
+                                        "status":  "running",
+                                        "health":  null,
+                                        "image_id":  "sha256:c819f83c54b0361f5557601bf5eb4943d09360e7a7fdf426afc466570f45874d"
+                                    },
+                                    {
+                                        "name":  "taller-pmbok-mongodb-1",
+                                        "status":  "running",
+                                        "health":  "healthy",
+                                        "image_id":  "sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1"
+                                    }
+                                ],
+    "errors":  [
+                   "Probe isolation verification failed."
+               ],
+    "completed_at_utc":  "2026-12-08T18:50:59.3652838Z"
+}

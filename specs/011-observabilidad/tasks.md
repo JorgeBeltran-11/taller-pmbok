@@ -22,8 +22,8 @@ description: "Tareas de implementación para la observabilidad con Prometheus y 
 **Propósito**: preparar el runtime local/PR sin definir el runtime de producción.
 
 - [ ] T001 [P] Crear la imagen local/PR PHP 8.3-FPM e instalar/habilitar APCu en `docker/php/Dockerfile` y `docker/php/conf.d/apcu.ini`; configurar memoria APCu y el pool reproducible `pm=static`, `pm.max_children=6` en `docker/php/www.conf`.
-- [ ] T002 [P] Crear la configuración Nginx con `fastcgi_pass` al servicio FPM por el puerto interno 9000, sin publicar FPM al host, en `docker/nginx/default.conf`.
-- [ ] T003 Integrar PHP-FPM y Nginx en servicios Compose con un contenedor de aplicación por instancia, red interna y puertos HTTP existentes conservados en `docker-compose.yml` (depende de T001 y T002).
+- [x] T002 [P] Crear la configuración Nginx con `fastcgi_pass` al servicio FPM por el puerto interno 9000, sin publicar FPM al host, en `docker/nginx/default.conf`.
+- [x] T003 Integrar PHP-FPM y Nginx en servicios Compose con un contenedor de aplicación por instancia, red interna y puertos HTTP existentes conservados en `docker-compose.yml` (depende de T001 y T002).
 - [ ] T004 Añadir perfiles aislados para monitoreo/carga y fijar las imágenes aprobadas `prom/prometheus:v3.16.0`, `grafana/grafana:13.3.2`, `prom/alertmanager:v0.35.1` y `grafana/k6:2.4.0` en `docker-compose.yml`.
 - [ ] T005 Validar que los tags fijados existen y son compatibles mediante `docker compose config --images`, pull y smoke tests de versiones, readiness, scrape y consulta; registrar comandos y resultados en `specs/011-observabilidad/quickstart.md` (depende de T004).
 
@@ -49,25 +49,25 @@ description: "Tareas de implementación para la observabilidad con Prometheus y 
 
 ### Tests (escribir primero y verificar que fallen)
 
-- [ ] T009 [P] [US1] Crear pruebas del contrato `GET /metrics`, tipos, unidades, labels de baja cardinalidad, buckets y exclusión del propio endpoint en `tests/Feature/PrometheusMetricsTest.php`, siguiendo `specs/011-observabilidad/contracts/metrics.md`.
-- [ ] T010 [P] [US1] Crear pruebas del lector de memoria para cgroups v1/v2, rutas ausentes, permisos y contenido inválido; ante fallo verificar `app_container_memory_collection_success=0`, diagnóstico observable, ausencia de gauge obsoleto y continuidad de métricas HTTP en `tests/Unit/Monitoring/ContainerMemoryCollectorTest.php`.
+- [x] T009 [P] [US1] Crear pruebas del contrato `GET /metrics`, tipos, unidades, labels de baja cardinalidad, buckets y exclusión del propio endpoint en `tests/Feature/PrometheusMetricsTest.php`, siguiendo `specs/011-observabilidad/contracts/metrics.md`.
+- [x] T010 [P] [US1] Crear pruebas del lector de memoria para cgroups v1/v2, rutas ausentes, permisos y contenido inválido; ante fallo verificar `app_container_memory_collection_success=0`, diagnóstico observable, ausencia de gauge obsoleto y continuidad de métricas HTTP en `tests/Unit/Monitoring/ContainerMemoryCollectorTest.php`.
 - [ ] T011 [P] [US1] Crear pruebas de integración APCu con escrituras desde workers FPM distintos, lectura por scrape, reinicios, presión/evicciones y dos instancias con targets directos en `tests/Feature/PrometheusApcuIntegrationTest.php`; fallar si hay fragmentación, pérdida o duplicación.
 - [ ] T012 [P] [US1] Crear pruebas de PromQL para p95, RPS y tasa candidata de errores, incluyendo agregación por instancia, ausencia de duplicados, denominador cero (`No data`) y p95 saturado en `+Inf` en `tests/Feature/DerivedMetricsTest.php`; sin aprobar la clasificación 5xx como política oficial.
-- [ ] T013 [P] [US1] Crear una prueba de capacidad FPM/Nginx que sincronice cinco solicitudes y valide el gauge in-flight, el máximo observado `>= 5` y el retorno a cero en `tests/Feature/ConcurrencyProbeTest.php`; mantenerla separada del perfil k6 de 60 segundos.
+- [x] T013 [P] [US1] Crear una prueba de capacidad FPM/Nginx que sincronice cinco solicitudes y valide el gauge in-flight, el máximo observado `>= 5` y el retorno a cero en `tests/Feature/ConcurrencyProbeTest.php`; mantenerla separada del perfil k6 de 60 segundos.
 - [ ] T014 [P] [US1] Crear pruebas de indisponibilidad independiente de Prometheus, Grafana y Alertmanager y verificar que no se informan series ausentes como ceros en `tests/Feature/MonitoringServiceFailureTest.php`.
 - [ ] T015 [P] [US1] Crear pruebas de estados completos, incompletos, fallidos y cancelados, captura inválida y fallo de upload; verificar que nunca producen éxito aparente ni evidencia falsa en `tests/Feature/MonitoringWorkflowFailureTest.php`.
 
 ### Implementación de instrumentación y métricas
 
-- [ ] T016 [US1] Implementar el lector cgroup v1/v2 que obtiene memoria actual del contenedor y reporta errores de lectura sin convertirlos en cero en `app/Monitoring/ContainerMemoryCollector.php` (resuelve T010).
-- [ ] T017 [US1] Implementar el registro de métricas con APCu y las series, unidades y labels permitidos por `specs/011-observabilidad/data-model.md` en `app/Monitoring/MetricsRegistry.php` (resuelve T009, T011 y T012).
-- [ ] T018 [US1] Implementar el middleware que mide contador, histograma y solicitudes en curso, actualiza de forma segura el máximo concurrente y excluye `GET /metrics` de su propia instrumentación en `app/Http/Middleware/CollectPrometheusMetrics.php` y registrarlo en `bootstrap/app.php` (depende de T016 y T017).
-- [ ] T019 [US1] Exponer `GET /metrics` en `routes/web.php` con formato Prometheus, HTTP 200 y estado de lectura de memoria `0` cuando solo falle cgroups; mantenerlo accesible únicamente por la red de monitoreo (depende de T018).
-- [ ] T020 [US1] Añadir un probe y una ruta de sincronización registrada solo bajo `APP_ENV=testing` en `routes/web.php` y `tests/Feature/MonitoringIntegrationTest.php`; usar contador APCu con timeout y fallar si no llegan los cinco workers concurrentes (depende de T018).
+- [x] T016 [US1] Implementar el lector cgroup v1/v2 que obtiene memoria actual del contenedor y reporta errores de lectura sin convertirlos en cero en `app/Monitoring/ContainerMemoryCollector.php` (resuelve T010).
+- [x] T017 [US1] Implementar el registro de métricas con APCu y las series, unidades y labels permitidos por `specs/011-observabilidad/data-model.md` en `app/Monitoring/MetricsRegistry.php` (implementa el almacenamiento requerido; no sustituye las pruebas pendientes de T011 y T012).
+- [x] T018 [US1] Implementar el middleware que mide contador, histograma y solicitudes en curso, actualiza de forma segura el máximo concurrente y excluye `GET /metrics` de su propia instrumentación en `app/Http/Middleware/CollectPrometheusMetrics.php` y registrarlo en `bootstrap/app.php` (depende de T016 y T017).
+- [x] T019 [US1] Exponer `GET /metrics` en `routes/web.php` con formato Prometheus, HTTP 200 y estado de lectura de memoria `0` cuando solo falle cgroups; mantenerlo accesible únicamente por la red de monitoreo (depende de T018).
+- [x] T020 [US1] Añadir un probe y una ruta de sincronización registrada solo bajo `APP_ENV=testing` en `routes/web.php` y `tests/Feature/MonitoringIntegrationTest.php`; usar contador APCu con timeout y fallar si no llegan los cinco workers concurrentes (depende de T018).
 - [ ] T021 [US1] Configurar scrape cada 5 segundos por endpoint Nginx directo, con una sola entrada por instancia y etiquetas `instance` únicas en `docker/observability/prometheus/prometheus.yml` (depende de T003, T004, T016, T017 y T019).
-- [ ] T022 [US1] Provisionar el datasource Prometheus de Grafana con URL configurable por entorno (Compose local como valor del perfil), sin credenciales de producción, en `docker/observability/grafana/provisioning/datasources/prometheus.yml` (depende de T004 y T021; la retención no es dependencia).
-- [ ] T023 [US1] Crear la definición versionada del dashboard con paneles para las cuatro métricas requeridas y la concurrencia de prueba en `docker/observability/grafana/dashboards/observabilidad.json` (depende de T017 y T021).
-- [ ] T024 [US1] Provisionar el dashboard versionado mediante su provider en `docker/observability/grafana/provisioning/dashboards/provider.yml` (depende de T023).
+- [x] T022 [US1] Provisionar el datasource Prometheus de Grafana con URL configurable por entorno (Compose local como valor del perfil), sin credenciales de producción, en `docker/observability/grafana/provisioning/datasources/prometheus.yml` (depende de T004 y T021; la retención no es dependencia).
+- [x] T023 [US1] Crear la definición versionada del dashboard con paneles para las cuatro métricas requeridas y la concurrencia de prueba en `docker/observability/grafana/dashboards/observabilidad.json` (depende de T017 y T021).
+- [x] T024 [US1] Provisionar el dashboard versionado mediante su provider en `docker/observability/grafana/provisioning/dashboards/provider.yml` (depende de T023).
 - [ ] T025 [US1] Crear `tests/visual/capture-dashboard.mjs` para capturar solo después de validar carga del dashboard/queries y rechazar PNG vacío, truncado o inválido (depende de T021, T023 y T024).
 
 ### Carga y CI/CD de Pull Request
@@ -83,7 +83,7 @@ description: "Tareas de implementación para la observabilidad con Prometheus y 
 - [ ] T034 [US1] Ejecutar dos PRs controlados simultáneamente con valores de prueba distinguibles y verificar en `.github/workflows/ci.yml` y `specs/011-observabilidad/quickstart.md` que usan proyectos Compose aislados, no mezclan métricas, publican artifacts distintos y cada comentario contiene solo los resultados de su ejecución (verifica SC-003; depende de T028-T032).
 - [ ] T035 [US1] **BLOQUEADA solo para la ejecución de carga representativa hasta que el equipo apruebe la ruta**: ejecutar k6 durante 60 segundos sobre la URL aprobada y verificar el resultado del PR mediante `tests/performance/observability.js` y `.github/workflows/ci.yml` (depende de T026 y de la preparación del workflow en T028-T029); no sustituir la ruta pendiente por `/estado`. No bloquea el probe de capacidad del runtime ni la configuración local.
 
-**Punto de control**: los tests de contrato, memoria, APCu y concurrencia pasan; el entorno temporal aísla ejecuciones concurrentes y el comentario distingue resultados completos de incompletos.
+**Punto de control**: los tests de contrato, memoria y capacidad FPM/Nginx pasan. El contador APCu se verificó entre los workers del pool para el probe de cinco solicitudes; T011 continúa pendiente de reinicios, presión/evicciones y múltiples instancias. El aislamiento de PR y el comentario de resultados siguen pendientes en T028-T034.
 
 ---
 

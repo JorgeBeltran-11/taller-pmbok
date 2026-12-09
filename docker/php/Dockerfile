@@ -11,6 +11,6 @@ RUN apt-get update \
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 COPY conf.d/apcu.ini $PHP_INI_DIR/conf.d/apcu.ini
-COPY www.conf $PHP_INI_DIR/php-fpm.d/www.conf
+COPY www.conf /usr/local/etc/php-fpm.d/www.conf
 
 WORKDIR /var/www/html

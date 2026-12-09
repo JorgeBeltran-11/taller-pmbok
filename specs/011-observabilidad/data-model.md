@@ -11,6 +11,7 @@ La TSDB de producción necesita almacenamiento persistente asociado al runtime a
 | Serie | Tipo | Unidad | Dimensiones permitidas | Uso |
 |---|---|---|---|---|
 | `http_server_requests_total` | Counter | solicitudes | ruta Laravel normalizada, método HTTP, código de estado | Peticiones/s y denominador de tasa de errores. |
+| `http_server_errors_total` | Counter | solicitudes | ruta Laravel normalizada, método HTTP, código de estado | Respuestas 5xx como clasificación candidata; no representa la definición oficial de errores hasta su aprobación. |
 | `http_server_request_duration_seconds` | Histogram | segundos | ruta Laravel normalizada, método HTTP, código de estado | Latencia p95 calculada desde buckets de Prometheus. |
 | `app_container_memory_bytes` | Gauge | bytes | target/`instance` añadido por Prometheus | Memoria actual del contenedor de la aplicación; una lectura fallida no publica valor cero ni conserva un valor anterior como actual. |
 | `app_container_memory_collection_success` | Gauge | booleano `0`/`1` | target/`instance` añadido por Prometheus | Hace observable el resultado de la lectura cgroup; `0` significa que el gauge de memoria no es válido en ese scrape. |

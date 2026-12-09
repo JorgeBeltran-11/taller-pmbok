@@ -15,6 +15,7 @@
 | Nombre | Tipo | Descripción |
 |---|---|---|
 | `http_server_requests_total` | Counter | Solicitudes HTTP atendidas, con ruta normalizada, método y código de estado. |
+| `http_server_errors_total` | Counter | Respuestas HTTP 5xx, con ruta normalizada, método y código de estado; clasificación candidata, no SLI oficial. |
 | `http_server_request_duration_seconds` | Histogram | Duración de solicitudes HTTP en segundos, con las mismas dimensiones de baja cardinalidad. |
 | `app_container_memory_bytes` | Gauge | Uso de memoria actual del contenedor Laravel en bytes. |
 | `app_container_memory_collection_success` | Gauge | Estado de lectura de memoria: `1` éxito, `0` fallo; por target. |
@@ -24,6 +25,7 @@
 ### Unidades y buckets
 
 - Contador: cantidad de solicitudes.
+- Errores HTTP: el contador inicial registra respuestas 5xx como clasificación candidata. La política oficial de errores sigue pendiente de aprobación; no usarlo como SLI o alerta productiva hasta entonces.
 - Histograma: segundos por observación; límites finitos `0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60`, más el bucket `+Inf` generado por el histograma clásico.
 - Gauge de memoria: bytes.
 - Gauges de éxito/concurrencia: valores adimensionales.

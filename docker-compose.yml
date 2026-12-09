@@ -14,10 +14,15 @@ services:
       - "9000"
     volumes:
       - .:/var/www/html
+      - app-vendor:/var/www/html/vendor
       - app-storage:/var/www/html/storage
       - app-bootstrap-cache:/var/www/html/bootstrap/cache
     environment:
+      APP_ENV: ${APP_ENV:-local}
       MONGODB_URI: mongodb://mongodb:27017
+    networks:
+      default:
+        ipv4_address: 172.18.0.3
     depends_on:
       mongodb:
         condition: service_healthy
@@ -40,6 +45,39 @@ services:
     depends_on:
       app:
         condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    profiles: ["monitoring"]
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      default:
+        ipv4_address: 172.18.0.5
+    depends_on:
+      nginx:
+        condition: service_started
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    profiles: ["monitoring"]
+    ports:
+      - "3000:3000"
+    environment:
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://prometheus:9090}
+    volumes:
+      - ./docker/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      prometheus:
+        condition: service_started
 
   mongodb:
     image: mongo:7
@@ -67,9 +105,18 @@ services:
       - sonarqube-logs:/opt/sonarqube/logs
 
 volumes:
+  app-vendor:
   app-storage:
   app-bootstrap-cache:
+  prometheus-data:
+  grafana-data:
   mongo-data:
   sonarqube-data:
   sonarqube-extensions:
   sonarqube-logs:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16

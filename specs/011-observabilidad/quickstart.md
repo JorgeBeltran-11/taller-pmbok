@@ -1,13 +1,13 @@
 # Guía rápida de validación: Observabilidad
 
-Esta guía describe el flujo previsto después de implementar la feature. Los servicios y comandos de monitoreo aún no existen en Compose; no ejecutar como si fueran parte de la rama actual. No activa producción, no cambia SLO y no instala dependencias durante esta fase.
+Esta guía cubre la base local PHP-FPM/Nginx, el endpoint `/metrics` y el perfil `monitoring` con Prometheus y Grafana. Alertmanager, k6 y el workflow de Pull Request todavía no están integrados. La configuración local no activa producción ni define SLO.
 
 ## Prerrequisitos y versiones previstas
 
 - Docker Compose, Git y acceso al repositorio.
 - En CI: permiso del workflow existente para comentar en PR y cargar artifacts.
 - En local: configuración `.env` del proyecto; no usar credenciales de producción.
-- La arquitectura prevista para local/PR usa PHP-FPM 8.3 detrás de Nginx; el Dockerfile actual aún usa PHP CLI y no se modifica en esta fase documental. PHP-FPM local/PR no determina el runtime de producción.
+- La aplicación local usa PHP-FPM 8.3 detrás de Nginx. Esta configuración no determina el runtime de producción.
 - Imágenes fijadas: Prometheus `prom/prometheus:v3.16.0`, Grafana `grafana/grafana:13.3.2`, Alertmanager `prom/alertmanager:v0.35.1` y k6 `grafana/k6:2.4.0`. No usar `latest`.
 
 ## Levantar el entorno local previsto
@@ -15,15 +15,18 @@ Esta guía describe el flujo previsto después de implementar la feature. Los se
 Desde PowerShell, en la raíz del repositorio:
 
 ```powershell
-docker compose --project-name obs-local --profile quality --profile monitoring up --build
+docker compose --project-name obs-local --profile monitoring up -d --build --wait --wait-timeout 900
 ```
 
-La composición añadida en la fase de implementación deberá mantener el perfil `quality` existente y no iniciar monitoreo por defecto. Resultados esperados después de implementarla:
+El perfil `monitoring` inicia Prometheus y Grafana; el perfil `quality` conserva SonarQube y puede añadirse con `--profile quality`. Ninguno se inicia por defecto. Alertmanager y k6 aún no están añadidos. El comando construye la aplicación y puede descargar las imágenes fijadas:
 
+- Compose mantiene `vendor/` en el volumen nombrado `app-vendor`, separado del bind mount del repositorio para evitar el costoso recorrido de Composer sobre el filesystem compartido de Windows. `docker compose down --volumes` elimina ese volumen y las dependencias se reinstalan en el siguiente inicio.
 - Aplicación Laravel servida por Nginx hacia PHP-FPM y MongoDB disponibles; SonarQube en `http://localhost:9000`. FPM escucha únicamente en la red Compose, no en un puerto público del host.
-- Prometheus, Grafana y, cuando se incluya en el perfil, Alertmanager estarán listos y se comunicarán por la red interna Compose. No publicar puertos internos en CI.
-- Grafana provisiona el datasource y los dashboards versionados.
+- Prometheus y Grafana se comunican mediante la red default de Compose. Sus puertos locales son `9090` y `3000`; no publicar puertos internos en CI.
+- Grafana provisiona el datasource Prometheus y el dashboard versionado.
 - Los puertos locales de monitoreo no deben confundirse con los existentes; cada ejecución de PR usa una red/nombre de proyecto distintos.
+
+La configuración Compose, el JSON del dashboard y el archivo de Prometheus se validaron estáticamente. En el primer arranque, Composer tardó más que el `start_period` de cinco minutos mientras recorría `vendor/` en el bind mount Windows/9p. El volumen `app-vendor` evita ese recorrido compartido y el arranque integrado posterior pasó readiness.
 
 ## Readiness y endpoint de métricas
 
@@ -34,11 +37,49 @@ curl.exe -i -H "Accept: application/json" http://localhost:8000/estado
 curl.exe -i http://localhost:8000/metrics
 ```
 
-El endpoint `/metrics` debe devolver Prometheus text. Si la lectura cgroup falla, las métricas HTTP siguen disponibles, el estado de lectura de memoria es `0`, el gauge de memoria no aparece como cero ni conserva un dato obsoleto y el fallo queda registrado. Verificarlo también consultando el target y las series en Prometheus.
+El endpoint `/metrics` está implementado para devolver texto Prometheus. Si la lectura cgroup falla, las métricas HTTP deben seguir disponibles, el estado de lectura de memoria debe ser `0`, el gauge de memoria debe omitirse y el fallo debe quedar registrado. Confirmar esos resultados consultando el target y las series en Prometheus; aún no se han validado en runtime.
 
-Scrape cada 5s. Validar `up == 1` por target, muestras suficientes para consultas de tasa y scraping directo de cada instancia, sin un balanceador intermedio. El contenedor PHP-FPM habilita APCu en su SAPI; para el probe reproducible, configurar `pm=static` y `pm.max_children=6` (cinco solicitudes más capacidad para un scrape). Dimensionar `apc.shm_size` con las pruebas de carga/evicción, no con un valor no verificado. PHPUnit usa PHP CLI y requiere configuración APCu separada (`apc.enable_cli=1`) solo para pruebas que accedan a APCu.
+Cuando el perfil esté iniciado, comprobar readiness y scrape:
+
+```powershell
+curl.exe -i http://localhost:9090/-/ready
+curl.exe -i http://localhost:3000/api/health
+curl.exe -G "http://localhost:9090/api/v1/query" --data-urlencode 'query=up{job="laravel"}'
+```
+
+En Grafana, abrir `http://localhost:3000` y seleccionar el dashboard **Observabilidad de Laravel**. El panel de errores representa respuestas 5xx como clasificación candidata, no como SLI aprobado. Sin tráfico suficiente, las consultas de tasa pueden no tener datos.
+
+### Resultados integrados locales (2026-12-08)
+
+- `docker compose --profile monitoring up -d --wait --wait-timeout 900`: pasó; `app` saludable mediante `/fpm-ping`, MongoDB saludable, Nginx, Prometheus y Grafana en ejecución. FPM escucha en `9000/tcp` sin publicación al host; Nginx publica `8000`.
+- `/estado`: HTTP 200. `/metrics`: HTTP 200, `text/plain; version=0.0.4; charset=utf-8`; se verificaron las siete métricas del contrato. En esa muestra, `app_container_memory_collection_success=1` y `app_container_memory_bytes=330121216`.
+- `http://localhost:9090/-/ready`: HTTP 200. `up{job="laravel"}` devolvió una instancia (`nginx:80`) con valor `1`.
+- `http://localhost:3000/api/health`: HTTP 200, base de datos `ok`, Grafana `13.3.2`. El datasource `Prometheus` quedó provisionado con `http://prometheus:9090` y el dashboard `laravel-observability` aparece provisionado con cuatro paneles.
+- Las consultas PromQL del dashboard devolvieron datos después de solicitudes smoke a `/estado`: p95 `0.0482 s`, solicitudes `0.0909 req/s`, tasa candidata 5xx `0`, memoria `330579968 bytes`. Son valores de esa ejecución, no SLO ni mediciones de carga representativa.
+- Probe FastCGI temporal: APCu habilitado en FPM; 20 incrementos secuenciales fueron compartidos por seis workers distintos y el contador final fue 20. El archivo temporal se eliminó. No cubre reinicios, presión/evicciones ni aislamiento entre instancias.
+- Grafana registró errores no fatales al buscar directorios opcionales de provisioning `plugins` y `alerting`; el datasource y el dashboard sí se cargaron. También se observó una actualización automática de un plugin incluido por Grafana.
+
+Scrape cada 5s. Validar `up == 1` por target, muestras suficientes para consultas de tasa y scraping directo de cada instancia, sin un balanceador intermedio. El contenedor PHP-FPM habilita APCu en su SAPI; para el probe reproducible, configurar `pm=static` y `pm.max_children=6` (cinco solicitudes más capacidad para un scrape). Dimensionar `apc.shm_size` con las pruebas de carga/evicción, no con un valor no verificado. El job `tests` de GitHub Actions habilita APCu para PHP CLI (`apc.enable_cli=1`); el job estático no habilita esa opción.
 
 Probar APCu mediante escrituras paralelas desde workers FPM distintos y leer el agregado en `/metrics`; comparar el valor esperado sin pérdida ni duplicación. Repetir con reinicio de worker/contenedor, presión de memoria/evicción y dos instancias con scrapes por target. APCu es local a la instancia, no compartido entre contenedores. Si las pruebas muestran fragmentación, pérdida o imposibilidad de detectar datos incompletos, marcar métricas incompletas y reevaluar una alternativa; Redis no se agrega ni elige automáticamente.
+
+### Pruebas de integración FPM/APCu (opt-in)
+
+`MonitoringIntegrationTest`, `PrometheusApcuIntegrationTest` y `ConcurrencyProbeTest` se omiten en la ejecución PHPUnit predeterminada: `FpmConcurrencyProbeTestCase` las marca como skipped salvo que `OBSERVABILITY_FPM_INTEGRATION=1`. PHPUnit ejecutado solo por CLI no puede demostrar el uso compartido del segmento APCu entre procesos FPM ni la concurrencia HTTP real; habilitar APCu en CLI no sustituye esa validación.
+
+Para ejecutarlas se requiere un entorno Docker activo con PHP-FPM y APCu habilitado en el SAPI FPM, pool `pm=static` con seis workers, Prometheus scrapeando la aplicación, una URL Nginx interna que llegue a la aplicación con `APP_ENV=testing` y acceso de red desde `app` a Prometheus. La ruta de barrera solo se registra en `APP_ENV=testing`. Configurar `OBSERVABILITY_FPM_BASE_URL` con la URL interna de Nginx; `OBSERVABILITY_PROMETHEUS_URL` es opcional y por defecto usa `http://prometheus:9090`.
+
+La ejecución de cierre se realizó con el siguiente comando:
+
+```powershell
+docker compose exec -T -u www-data -e OBSERVABILITY_FPM_INTEGRATION=1 -e OBSERVABILITY_FPM_BASE_URL=http://nginx:8081 app php -d apc.enable_cli=1 vendor/bin/phpunit --do-not-cache-result tests/Feature/MonitoringIntegrationTest.php tests/Feature/PrometheusApcuIntegrationTest.php tests/Feature/ConcurrencyProbeTest.php
+```
+
+Resultado: 3 pruebas y 21 aserciones pasaron. Para esa ejecución se creó temporalmente un listener interno de Nginx que entregaba `APP_ENV=testing` por FastCGI; no se publicó al host y se retiró al terminar. Ese listener no forma parte de Compose ni del repositorio, por lo que el comando requiere preparar previamente una URL interna equivalente. La ejecución PHPUnit predeterminada reportó 3 pruebas omitidas por falta del opt-in.
+
+### Estado de T011 y evidencias APCu
+
+T011 sigue pendiente y `apc.shm_size` no se considera dimensionado mediante pruebas de presión. `evidence/apcu-probe-20261208T185057380Z/results.json` registra un primer intento fallido de aislamiento y `temp_file_removed=false` (el contenedor del probe sí fue eliminado; el registro no identifica la ruta temporal). `evidence/apcu-probe-20261208T185144147Z/results.json` registra una prueba de workers satisfactoria, pero la presión quedó `inconclusive-no-eviction-before-cap`. No se verificaron reinicios, evicciones ni aislamiento entre instancias.
 
 ## Ruta y carga de PR
 
@@ -76,23 +117,33 @@ Si creación, readiness, scrape, consulta, captura, upload o cleanup falla, regi
 
 ## Pruebas y cobertura
 
-Ejecutar pruebas con cobertura desde la raíz, con la imagen Docker que incluye PCOV:
+Ejecutar pruebas con cobertura desde la raíz; APCu debe habilitarse explícitamente en PHP CLI:
 
 ```powershell
-docker compose exec app vendor/bin/phpunit --coverage-clover coverage.xml
+docker compose exec app php -d apc.enable_cli=1 vendor/bin/phpunit --coverage-clover=coverage.xml
 ```
 
 En CI, el workflow actual genera `coverage.xml` con PCOV y comenta un porcentaje **global**. SonarQube recibe ese reporte, pero `sonar-project.properties` no define umbral de cobertura y el repositorio no permite verificar la configuración remota del Quality Gate. Para PR, configurar explícitamente `Coverage on New Code >= 80%`; Sonar determina el código nuevo respecto de la rama destino mediante el análisis del diff SCM. CI conserva el historial (`fetch-depth: 0`) y descarga el reporte Clover al workspace del análisis. La cobertura global y la cobertura nueva se reportan por separado. Aceptación: un PR de prueba con cobertura nueva <80 % falla el gate; uno con cobertura nueva >=80 % lo pasa. Verificar/autorizar en la configuración remota la definición de código nuevo, condición y asociación del Quality Gate. No se afirma que el umbral esté activo actualmente.
 
-Las pruebas nuevas deben cubrir: habilitación APCu y agregación entre procesos; scrape por instancia y reset/reinicio; fixtures cgroup v1/v2 y fallos de lectura; cálculo de derivadas PromQL; fallo aislado de memoria sin pérdida de métricas HTTP; y degradación/fallo de Prometheus, Grafana y Alertmanager. Ejecutar además:
+Línea base ejecutada localmente en Docker antes de añadir las pruebas de integración FPM (PHP 8.3.37, PCOV 1.0.12):
+
+- `docker compose exec -T app php -d apc.enable_cli=1 vendor/bin/phpunit --coverage-clover=coverage.xml`: pasó, 29 pruebas y 86 aserciones; Clover reportó 251/290 sentencias (86.6 %) en los archivos incluidos y 214/249 (85.9 %) en middleware, controlador y clases `app/Monitoring/`.
+- `docker compose exec -T app php -d apc.enable_cli=1 vendor/bin/phpunit`: pasó, 29 pruebas y 86 aserciones.
+- `docker compose exec -T app vendor/bin/pint --test`: pasó, 39 archivos.
+- `docker compose exec -T app vendor/bin/phpstan analyse --memory-limit=1G`: pasó, sin errores.
+- `docker compose --profile monitoring run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml`: pasó.
+
+La cobertura Clover local no prueba el umbral remoto de cobertura en código nuevo. En la validación de cierre, `docker compose exec -T -u www-data app php -d apc.enable_cli=1 vendor/bin/phpunit --do-not-cache-result` pasó con 34 pruebas y 91 aserciones; omitió las tres pruebas de integración anteriores porque no se definió `OBSERVABILITY_FPM_INTEGRATION=1`. Las tres se ejecutaron aparte con el comando y las condiciones documentados arriba y pasaron con 21 aserciones.
+
+Siguen pendientes las pruebas de APCu con reinicios, presión/evicciones y varias instancias; consultas PromQL derivadas; fallos aislados de Prometheus, Grafana y Alertmanager; integración de CI/workflows; captura y carga representativa con k6. Las pruebas cgroup v1/v2, fallos de lectura y capacidad de cinco solicitudes FPM/Nginx sí están implementadas y validadas. Ejecutar además:
 
 ```powershell
 docker compose exec app vendor/bin/pint --test
 docker compose exec app vendor/bin/phpstan analyse --memory-limit=1G
-docker compose exec app vendor/bin/phpunit
+docker compose exec app php -d apc.enable_cli=1 vendor/bin/phpunit
 ```
 
-Las pruebas de integración de servicios requieren el Compose de monitoreo implementado; no son ejecutables en el estado actual.
+La integración local de los servicios base de monitoreo sí se validó; siguen pendientes las pruebas automatizadas de APCu/reinicio/evicción y múltiples instancias, servicios fallidos, CI/CD, captura y carga representativa descritas arriba.
 
 ## Validar producción y alertas
 
